@@ -1360,47 +1360,7 @@ fun HomeScreen(
                 }
             }
 
-            Spacer(Modifier.height(22.dp))
 
-            // SLIDE INDICATORS
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    bannerTitles.indices.forEach { index ->
-                        Box(
-                            Modifier
-                                .width(if (banner == index) 19.dp else 6.dp)
-                                .height(6.dp)
-                                .clip(RoundedCornerShape(50))
-                                .background(
-                                    if (banner == index) Cyan
-                                    else White.copy(alpha = 0.4f)
-                                )
-                        )
-                    }
-                }
-            }
-
-            // SLIDE INDICATORS
-                Spacer(Modifier.height(11.dp))
-
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    bannerTitles.indices.forEach { index ->
-                        Box(
-                            Modifier
-                                .width(if (banner == index) 19.dp else 6.dp)
-                                .height(6.dp)
-                                .clip(RoundedCornerShape(50))
-                                .background(
-                                    if (banner == index) Cyan
-                                    else White.copy(alpha = 0.4f)
-                                )
-                        )
-                    }
-                }
-            }
 
             Spacer(Modifier.height(22.dp))
 
