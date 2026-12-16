@@ -8,8 +8,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.runtime.LaunchedEffect
 import kotlinx.coroutines.delay
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.foundation.Image
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.graphics.graphicsLayer
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -33,7 +31,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import kotlinx.coroutines.delay
 
 // --------------------------------------------------
 // GLOSSY BLUE + PURPLE COLOR PALETTE
@@ -281,7 +278,6 @@ fun YTDSApp() {
             feature = selectedFeature,
             completedLessons = completedLessons,
             quizScores = quizScores,
-            savedMaterials = savedMaterials,
             onBack = { page = "Detail" }
         )
 
@@ -1632,7 +1628,7 @@ fun CategoryDetailScreen(
             }
 
             Spacer(Modifier.height(20.dp))
-            Text("Sample learning content is available locally. Admin-managed content will be connected in a later phase.", color = Cyan, fontSize = 12.sp)
+            Text("Open Study Materials to see published resources for this category.", color = Cyan, fontSize = 12.sp)
         }
     }
 }
@@ -1712,7 +1708,7 @@ fun DownloadsScreen(savedMaterials: List<String>) {
             if (savedMaterials.isEmpty()) {
 
                 Text(
-                    "No materials saved yet. Open any category → Study Materials to save a sample item.",
+                    "No saved files yet. Browse published files in Study Materials.",
                     color = Color(0xFF063B20),
                     fontSize = 13.sp
                 )
@@ -2342,7 +2338,7 @@ fun LegalInfoScreen(title: String, onBack: () -> Unit) {
 // CATEGORY FEATURES: LOCAL DEMO LEARNING CONTENT
 // --------------------------------------------------
 @Composable
-fun CategoryFeatureScreen(category: String, feature: String, completedLessons: MutableList<String>, quizScores: MutableMap<String, Int>, savedMaterials: MutableList<String>, onBack: () -> Unit) {
+fun CategoryFeatureScreen(category: String, feature: String, completedLessons: MutableList<String>, quizScores: MutableMap<String, Int>, onBack: () -> Unit) {
     val lessons = listOf(
         "Introduction and basics",
         "Important concepts",
@@ -2469,25 +2465,7 @@ fun CategoryFeatureScreen(category: String, feature: String, completedLessons: M
                     )
                 }
 
-                "Study Materials" -> {
-                    listOf(
-                        "Quick Revision Notes",
-                        "Important Concepts Sheet",
-                        "Practice Worksheet"
-                    ).forEach { material ->
-                        DetailOption("📘 $material") {
-                            if (!savedMaterials.contains("$category|$material")) savedMaterials.add(
-                                "$category|$material"
-                            ); info = "$material saved to My Downloads (demo)"
-                        }
-                    }
-                    Text(
-                        "Tap a material to save it to My Downloads. These are sample entries; actual PDF files will be added through Admin Panel.",
-                        color = SoftBlue,
-                        fontSize = 12.sp
-                    )
-                    if (info.isNotBlank()) Text(info, color = Cyan)
-                }
+                "Study Materials" -> PublishedMaterials(category)
 
                 "Previous Questions" -> {
                     listOf(
@@ -2538,11 +2516,7 @@ fun CategoryFeatureScreen(category: String, feature: String, completedLessons: M
                 }
             }
             Spacer(Modifier.height(20.dp))
-            Text(
-                "Demo content for $category. Real content will be managed from the Admin Panel in a later phase.",
-                color = SoftBlue,
-                fontSize = 11.sp
-            )
+            if (feature != "Study Materials") Text("Practice activities in this section use sample content.", color = SoftBlue, fontSize = 11.sp)
         }
     }
 }
