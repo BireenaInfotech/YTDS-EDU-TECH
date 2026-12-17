@@ -1,0 +1,8 @@
+﻿.env
+.env.*
+!.env.example
+venv/
+.venv/
+.gradle/
+__pycache__/
+*.py[cod]
