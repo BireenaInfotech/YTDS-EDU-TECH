@@ -2,6 +2,7 @@
 from fastapi import FastAPI
 
 from app.routes.auth import router as auth_router
+from exam_test.main import router as exam_test_router
 
 app = FastAPI(
     title="Education App API",
@@ -15,6 +16,9 @@ app.include_router(
     prefix="/auth",
     tags=["Authentication"]
 )
+
+# Register exam test routes
+app.include_router(exam_test_router)
 
 
 @app.get("/")
