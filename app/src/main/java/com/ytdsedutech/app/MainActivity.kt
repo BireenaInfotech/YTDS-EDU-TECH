@@ -8,11 +8,22 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.runtime.LaunchedEffect
 import kotlinx.coroutines.delay
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.foundation.Image
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.graphics.graphicsLayer
 import android.os.Bundle
-import androidx.activity.ComponentActivity
+import androidx.appcompat.app.AppCompatActivity
+import androidx.appcompat.app.AppCompatDelegate
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.mapSaver
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.snapshots.SnapshotStateList
+import androidx.compose.runtime.snapshots.SnapshotStateMap
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.core.os.ConfigurationCompat
+import androidx.core.os.LocaleListCompat
 import androidx.activity.compose.setContent
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.background
@@ -33,7 +44,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import kotlinx.coroutines.delay
 
 // --------------------------------------------------
 // GLOSSY BLUE + PURPLE COLOR PALETTE
@@ -97,7 +107,7 @@ private val ProfileBackground = Color(0xFFFF4D0A)
 // MAIN ACTIVITY
 // --------------------------------------------------
 
-class MainActivity : ComponentActivity() {
+class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
@@ -180,22 +190,34 @@ fun AppLogo(size: androidx.compose.ui.unit.Dp = 78.dp) {
 @Composable
 fun YTDSApp() {
 
-    var page by remember { mutableStateOf("Splash") }
-    var selectedTab by remember { mutableStateOf("Home") }
-    var selectedCategory by remember { mutableStateOf("") }
-    var selectedFeature by remember { mutableStateOf("") }
-    var studentName by remember { mutableStateOf("Student Name") }
-    var studentEmail by remember { mutableStateOf("student@example.com") }
-    var studentMobile by remember { mutableStateOf("") }
-    var studentDistrict by remember { mutableStateOf("") }
-    var studentState by remember { mutableStateOf("") }
-    val completedLessons = remember { mutableStateListOf<String>() }
-    val quizScores = remember { mutableStateMapOf<String, Int>() }
-    val savedMaterials = remember { mutableStateListOf<String>() }
+    var page by rememberSaveable { mutableStateOf("Splash") }
+    var selectedTab by rememberSaveable { mutableStateOf("Home") }
+    var selectedCategory by rememberSaveable { mutableStateOf("") }
+    var selectedFeature by rememberSaveable { mutableStateOf("") }
+    var studentName by rememberSaveable { mutableStateOf<String?>(null) }
+    var studentEmail by rememberSaveable { mutableStateOf("student@example.com") }
+    var studentMobile by rememberSaveable { mutableStateOf("") }
+    var studentDistrict by rememberSaveable { mutableStateOf("") }
+    var studentState by rememberSaveable { mutableStateOf("") }
+    val defaultStudentName = stringResource(R.string.profile_default_name)
+    val stringListSaver = listSaver<SnapshotStateList<String>, String>(
+        save = { it.toList() },
+        restore = { it.toMutableStateList() }
+    )
+    val completedLessons = rememberSaveable(saver = stringListSaver) { mutableStateListOf<String>() }
+    val quizScores = rememberSaveable(
+        saver = mapSaver<SnapshotStateMap<String, Int>>(
+            save = { it.toMap() },
+            restore = { scores -> scores.map { (key, value) -> key to (value as Int) }.toMutableStateMap() }
+        )
+    ) { mutableStateMapOf<String, Int>() }
+    val savedMaterials = rememberSaveable(saver = stringListSaver) { mutableStateListOf<String>() }
 
     LaunchedEffect(Unit) {
-        delay(2500)
-        page = "Welcome"
+        if (page == "Splash") {
+            delay(2500)
+            page = "Welcome"
+        }
     }
 
     when (page) {
@@ -240,7 +262,7 @@ fun YTDSApp() {
                     if (target == "Downloads") selectedTab = "Downloads"
                     page = target
                 },
-                onProfileName = studentName,
+                onProfileName = studentName ?: defaultStudentName,
                 onProfileEmail = studentEmail,
                 savedMaterials = savedMaterials,
                 onOpenCategory = {
@@ -286,14 +308,14 @@ fun YTDSApp() {
         )
 
         "PersonalDetails" -> PersonalDetailsScreen(
-            name = studentName, email = studentEmail, mobile = studentMobile,
+            name = studentName ?: defaultStudentName, email = studentEmail, mobile = studentMobile,
             district = studentDistrict, state = studentState,
             onBack = { page = "Profile" },
             onEdit = { page = "EditProfile" }
         )
 
         "EditProfile" -> EditProfileScreen(
-            initialName = studentName, initialEmail = studentEmail,
+            initialName = studentName ?: defaultStudentName, initialEmail = studentEmail,
             initialMobile = studentMobile, initialDistrict = studentDistrict,
             initialState = studentState,
             onBack = { page = "Profile" },
@@ -1137,7 +1159,9 @@ fun MainAppScreen(
                             )
                         },
 
-                        label = { Text(tab, fontSize = 10.sp) },
+                        label = {
+                            Text(if (tab == "Profile") stringResource(R.string.profile_tab) else tab, fontSize = 10.sp)
+                        },
 
                         colors = NavigationBarItemDefaults.colors(
                             selectedIconColor = White,
@@ -1729,7 +1753,7 @@ fun ProfileScreen(
         ) {
 
             Text(
-                "My Profile",
+                stringResource(R.string.profile_title),
                 color = White,
                 fontSize = 27.sp,
                 fontWeight = FontWeight.Bold
@@ -1788,31 +1812,31 @@ fun ProfileScreen(
 
             Spacer(Modifier.height(22.dp))
 
-            ProfileMenuItem("Personal Details", "👤") {
+            ProfileMenuItem(stringResource(R.string.profile_personal_details), "👤") {
                 onOpenProfilePage("PersonalDetails")
             }
 
-            ProfileMenuItem("Edit Profile", "✏️") {
+            ProfileMenuItem(stringResource(R.string.profile_edit), "✏️") {
                 onOpenProfilePage("EditProfile")
             }
 
-            ProfileMenuItem("Settings", "⚙️", onSettings)
+            ProfileMenuItem(stringResource(R.string.profile_settings), "⚙️", onSettings)
 
-            ProfileMenuItem("Notifications", "🔔", onNotifications)
+            ProfileMenuItem(stringResource(R.string.profile_notifications), "🔔", onNotifications)
 
-            ProfileMenuItem("My Downloads", "⬇️") {
+            ProfileMenuItem(stringResource(R.string.profile_downloads), "⬇️") {
                 onOpenProfilePage("Downloads")
             }
 
-            ProfileMenuItem("Help & Support", "💬") {
+            ProfileMenuItem(stringResource(R.string.profile_help_support), "💬") {
                 onOpenProfilePage("HelpSupport")
             }
 
-            ProfileMenuItem("Privacy Policy", "🔒") {
+            ProfileMenuItem(stringResource(R.string.profile_privacy_policy), "🔒") {
                 onOpenProfilePage("PrivacyPolicy")
             }
 
-            ProfileMenuItem("Terms & Conditions", "📄") {
+            ProfileMenuItem(stringResource(R.string.profile_terms_conditions), "📄") {
                 onOpenProfilePage("TermsConditions")
             }
 
@@ -1820,7 +1844,7 @@ fun ProfileScreen(
 
             // Logout button - same as before
             PremiumButton(
-                "LOGOUT",
+                stringResource(R.string.profile_logout),
                 onLogout
             )
 
@@ -1839,7 +1863,7 @@ fun ProfileScreen(
                 )
             ) {
                 Text(
-                    "DISABLE ACCOUNT",
+                    stringResource(R.string.profile_disable_account),
                     fontWeight = FontWeight.Medium
                 )
             }
@@ -1906,9 +1930,11 @@ fun SettingsScreen(
     onLogout: () -> Unit
 ) {
 
-    var darkMode by remember { mutableStateOf(true) }
-    var notifications by remember { mutableStateOf(true) }
-    var selectedLanguage by remember { mutableStateOf("English") }
+    var darkMode by rememberSaveable { mutableStateOf(true) }
+    var notifications by rememberSaveable { mutableStateOf(true) }
+    val locales = AppCompatDelegate.getApplicationLocales()
+    val language = locales[0]?.language ?: ConfigurationCompat.getLocales(LocalConfiguration.current)[0]?.language
+    val selectedLanguage = if (language == "hi") "hi" else "en"
 
     AppBackground {
 
@@ -1920,34 +1946,34 @@ fun SettingsScreen(
         ) {
 
             TextButton(onClick = onBack) {
-                Text("← Back", color = Cyan)
+                Text(stringResource(R.string.settings_back), color = Cyan)
             }
 
             Text(
-                "Settings ⚙️",
+                stringResource(R.string.settings_title),
                 color = White,
                 fontSize = 27.sp,
                 fontWeight = FontWeight.Bold
             )
 
             Text(
-                "Manage your app preferences",
+                stringResource(R.string.settings_description),
                 color = SoftBlue
             )
 
             Spacer(Modifier.height(25.dp))
 
             SettingRow(
-                "Dark Mode",
-                "Change app appearance",
+                stringResource(R.string.settings_dark_mode),
+                stringResource(R.string.settings_dark_mode_description),
                 darkMode
             ) {
                 darkMode = it
             }
 
             SettingRow(
-                "Notifications",
-                "Receive app notifications",
+                stringResource(R.string.profile_notifications),
+                stringResource(R.string.settings_notifications_description),
                 notifications
             ) {
                 notifications = it
@@ -1956,57 +1982,54 @@ fun SettingsScreen(
             Spacer(Modifier.height(22.dp))
 
             Text(
-                "Language",
+                stringResource(R.string.settings_language),
                 color = White,
                 fontSize = 18.sp,
                 fontWeight = FontWeight.Bold
             )
 
-            Row(
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-
-                RadioButton(
-                    selected = selectedLanguage == "English",
-                    onClick = {
-                        selectedLanguage = "English"
-                    },
-                    colors = RadioButtonDefaults.colors(
-                        selectedColor = Cyan,
-                        unselectedColor = White
-                    )
-                )
-
-                Text("English", color = White)
-
-                Spacer(Modifier.width(20.dp))
-
-                RadioButton(
-                    selected = selectedLanguage == "Hindi",
-                    onClick = {
-                        selectedLanguage = "Hindi"
-                    },
-                    colors = RadioButtonDefaults.colors(
-                        selectedColor = Cyan,
-                        unselectedColor = White
-                    )
-                )
-
-                Text("Hindi", color = White)
+            Row(Modifier.selectableGroup()) {
+                LanguageOption("en", R.string.settings_language_english, selectedLanguage)
+                Spacer(Modifier.width(12.dp))
+                LanguageOption("hi", R.string.settings_language_hindi, selectedLanguage)
             }
 
             Spacer(Modifier.height(20.dp))
 
-            ProfileMenuItem("Privacy Policy", "🔒") { onOpenPage("PrivacyPolicy") }
+            ProfileMenuItem(stringResource(R.string.profile_privacy_policy), "🔒") { onOpenPage("PrivacyPolicy") }
 
-            ProfileMenuItem("Terms & Conditions", "📄") { onOpenPage("TermsConditions") }
+            ProfileMenuItem(stringResource(R.string.profile_terms_conditions), "📄") { onOpenPage("TermsConditions") }
 
-            ProfileMenuItem("About YTDS EDU TECH", "ℹ️") { onOpenPage("AboutApp") }
+            ProfileMenuItem(stringResource(R.string.settings_about), "ℹ️") { onOpenPage("AboutApp") }
 
             Spacer(Modifier.height(25.dp))
 
-            PremiumButton("LOGOUT", onLogout)
+            PremiumButton(stringResource(R.string.profile_logout), onLogout)
         }
+    }
+}
+
+@Composable
+private fun LanguageOption(language: String, label: Int, selectedLanguage: String) {
+    val selected = language == selectedLanguage
+    Row(
+        modifier = Modifier
+            .selectable(selected = selected, role = Role.RadioButton, onClick = {
+                if (AppCompatDelegate.getApplicationLocales()[0]?.language != language) {
+                    AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(language))
+                }
+            })
+            .heightIn(min = 48.dp)
+            .padding(horizontal = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        RadioButton(
+            selected = selected,
+            onClick = null,
+            colors = RadioButtonDefaults.colors(selectedColor = Cyan, unselectedColor = White)
+        )
+        Spacer(Modifier.width(8.dp))
+        Text(stringResource(label), color = White)
     }
 }
 
