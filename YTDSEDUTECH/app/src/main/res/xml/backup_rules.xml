@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 11 and lower. The login session is encrypted with a key that never
+     leaves this device, so a restored copy could not be decrypted: exclude it. -->
+<full-backup-content>
+    <exclude domain="file" path="datastore/user_prefs.preferences_pb" />
+</full-backup-content>
