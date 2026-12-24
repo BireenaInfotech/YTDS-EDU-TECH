@@ -315,14 +315,19 @@ fun YTDSApp() {
             }
         )
 
-        "CategoryFeature" -> CategoryFeatureScreen(
-            category = selectedCategory,
-            feature = selectedFeature,
-            completedLessons = completedLessons,
-            quizScores = quizScores,
-            savedMaterials = savedMaterials,
-            onBack = { page = "Detail" }
-        )
+        "CategoryFeature" -> if (selectedCategory == "Exam Test" && selectedFeature == "Practice Test") {
+            // Only Exam Test -> Practice Test uses the real backend tests.
+            ExamPracticeScreen(onBack = { page = "Detail" })
+        } else {
+            CategoryFeatureScreen(
+                category = selectedCategory,
+                feature = selectedFeature,
+                completedLessons = completedLessons,
+                quizScores = quizScores,
+                savedMaterials = savedMaterials,
+                onBack = { page = "Detail" }
+            )
+        }
 
         "PersonalDetails" -> PersonalDetailsScreen(
             name = studentName, email = studentEmail, mobile = studentMobile,

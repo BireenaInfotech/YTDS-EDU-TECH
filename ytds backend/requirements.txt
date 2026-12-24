@@ -4,3 +4,8 @@ supabase>=2.10,<3.0
 pydantic>=2.6,<3.0
 python-dotenv>=1.0
 email-validator>=2.0
+pypdf>=5.0,<7.0
+httpx>=0.27
+# Optional, for Hindi PDFs: `pip install pymupdf`. Without it, Hindi PDF tests
+# are saved unpublished (needs_review) because pypdf scrambles Devanagari.
+# PyMuPDF is AGPL-3.0 (or a paid Artifex licence): check before deploying.
