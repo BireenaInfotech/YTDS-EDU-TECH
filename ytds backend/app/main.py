@@ -3,6 +3,7 @@ import logging
 from fastapi import FastAPI
 
 from app.routes.auth import router as auth_router
+from exam_test.routes import router as exam_test_router
 
 logging.basicConfig(level=logging.INFO)
 
@@ -18,6 +19,9 @@ app.include_router(
     prefix="/auth",
     tags=["Authentication"]
 )
+
+# Exam Test -> Practice Test (students) and its admin endpoints
+app.include_router(exam_test_router)
 
 
 @app.get("/")

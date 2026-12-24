@@ -403,3 +403,33 @@ SELECT cron.schedule('delete-expired-pending', '0 * * * *',
 - RLS enforced via `postgrest.auth(token)` on profile reads.
 - SMTP/OTP delivery failures are **not** silently swallowed — pending row cleaned up, 500 returned.
 - Rate limiting per email on register/resend/login endpoints.
+
+---
+
+## Exam Test → Practice Test (`/api/exam-test`)
+
+Used only by the Android app's **Exam Test → Practice Test** screen. Run
+`exam_test_setup.sql` once in Supabase before using it.
+
+### Student endpoints (header `Authorization: Bearer <access_token>`)
+
+| Method | Path | Body | Response |
+|---|---|---|---|
+| GET | `/api/exam-test/tests` | – | `[{id, title, question_count, time_limit_seconds}]` (published tests with questions only) |
+| POST | `/api/exam-test/tests/{test_id}/attempts?lang=hi\|en` | – | `201 {attempt_id, test_id, title, time_limit_seconds, remaining_seconds, questions:[{number, text, options:{A,B,C,D}}]}` (no answers) |
+| POST | `/api/exam-test/attempts/{attempt_id}/submit?lang=hi\|en` | `{"answers": {"1": "B", "2": "D"}}` | `{attempt_id, title, status, total_questions, attempted, correct, wrong, unanswered, score, questions:[{number, text, options, selected, correct_option, is_correct}]}` |
+
+Rules enforced by the server:
+- The attempt belongs to the student in the token; anyone else gets 404.
+- One submission per attempt; a second submit gets 409.
+- Answers that arrive more than 30 s after the time limit are not counted (`status: "timed_out"`).
+
+### Admin endpoints (header `X-Admin-Key: <EXAM_ADMIN_API_KEY>`, server-to-server only)
+
+| Method | Path | Purpose |
+|---|---|---|
+| POST | `/api/exam-test/tests` | Create or replace a test with its questions (`CreateTestIn`, see `exam_test/models.py`). |
+| POST | `/api/exam-test/admin/sync` | Import published "Exam Test" materials from `ADMIN_API_URL/api/materials`. Files with an incomplete question are saved unpublished and listed in `needs_review`. |
+
+Both return 503 if `EXAM_ADMIN_API_KEY` is not set. Never put that key in the
+Android app or in browser code.

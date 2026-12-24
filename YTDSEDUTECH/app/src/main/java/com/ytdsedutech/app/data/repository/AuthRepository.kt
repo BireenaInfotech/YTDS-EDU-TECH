@@ -101,6 +101,23 @@ class AuthRepository(private val apiService: ApiService, context: Context) {
         return first
     }
 
+    /**
+     * Run any other backend call that needs the student's token (e.g. Exam
+     * Test), with the same refresh-once-on-401 rule as the auth calls.
+     */
+    suspend fun <T> withAuth(block: suspend (bearer: String) -> Response<T>): ApiResult<T> {
+        val token = getAccessToken().first() ?: return ApiResult.Error("Please login again.", 401)
+        val first = callPlain { block("Bearer $token") }
+        if (first is ApiResult.Error && first.code == 401 && refreshSession()) {
+            val newToken = getAccessToken().first() ?: return first
+            return callPlain { block("Bearer $newToken") }
+        }
+        if (first is ApiResult.Error && first.code == 401) {
+            return ApiResult.Error("Your session has expired. Please login again.", 401)
+        }
+        return first
+    }
+
     suspend fun hasStoredSession(): Boolean = !getAccessToken().first().isNullOrEmpty()
 
     /** Swap the refresh token for a new session. Clears the session if it was rejected. */
@@ -190,6 +207,24 @@ class AuthRepository(private val apiService: ApiService, context: Context) {
                 response.isSuccessful -> ApiResult.Error(body?.message ?: "Request failed.", response.code())
                 else -> ApiResult.Error(errorMessage(response), response.code())
             }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: IOException) {
+            Log.w(TAG, "Network error: ${e.message}")
+            ApiResult.Error("Cannot reach the server. Check your internet connection and try again.")
+        } catch (e: Exception) {
+            Log.e(TAG, "Unexpected error", e)
+            ApiResult.Error("Something went wrong. Please try again.")
+        }
+    }
+
+    /** Like [call], for responses that are not an [AuthResponse]. */
+    private suspend fun <T> callPlain(block: suspend () -> Response<T>): ApiResult<T> {
+        return try {
+            val response = block()
+            val body = response.body()
+            if (response.isSuccessful && body != null) ApiResult.Success(body)
+            else ApiResult.Error(errorMessage(response), response.code())
         } catch (e: CancellationException) {
             throw e
         } catch (e: IOException) {

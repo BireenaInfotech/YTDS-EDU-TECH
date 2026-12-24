@@ -7,6 +7,8 @@ import retrofit2.http.GET
 import retrofit2.http.Header
 import retrofit2.http.PATCH
 import retrofit2.http.POST
+import retrofit2.http.Path
+import retrofit2.http.Query
 
 /**
  * Paths are relative (no leading "/") so they resolve against BASE_URL even if
@@ -42,4 +44,24 @@ interface ApiService {
 
     @POST("auth/logout")
     suspend fun logout(@Header("Authorization") token: String): Response<AuthResponse>
+
+    // --- Exam Test -> Practice Test (needs the student's token) ---
+
+    @GET("api/exam-test/tests")
+    suspend fun getExamTests(@Header("Authorization") token: String): Response<List<ExamTestSummary>>
+
+    @POST("api/exam-test/tests/{testId}/attempts")
+    suspend fun startExamAttempt(
+        @Header("Authorization") token: String,
+        @Path("testId") testId: String,
+        @Query("lang") lang: String
+    ): Response<ExamAttempt>
+
+    @POST("api/exam-test/attempts/{attemptId}/submit")
+    suspend fun submitExamAttempt(
+        @Header("Authorization") token: String,
+        @Path("attemptId") attemptId: String,
+        @Query("lang") lang: String,
+        @Body request: SubmitAnswersRequest
+    ): Response<ExamResult>
 }
