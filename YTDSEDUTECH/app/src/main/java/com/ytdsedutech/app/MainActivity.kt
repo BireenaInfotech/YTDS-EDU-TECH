@@ -179,17 +179,10 @@ fun YTDSApp() {
 
     val context = LocalContext.current
     val authViewModel: AuthViewModel = viewModel {
-        AuthViewModel(
-            AuthRepository(
-                RetrofitClient.apiService,
-                context
-            ),
-            context
-        )
+        AuthViewModel(AuthRepository(RetrofitClient.apiService, context.applicationContext))
     }
 
     // Determine initial page based on session restore
-    val accessToken by authViewModel.accessToken.collectAsState()
     val userId by authViewModel.userId.collectAsState()
     val userEmail by authViewModel.userEmail.collectAsState()
     val userFullName by authViewModel.userFullName.collectAsState()
@@ -216,14 +209,24 @@ fun YTDSApp() {
     val quizScores = remember { mutableStateMapOf<String, Int>() }
     val savedMaterials = remember { mutableStateListOf<String>() }
 
-    LaunchedEffect(Unit) {
-        delay(2500)
-        val token = accessToken
-        page = if (token != null && token.isNotEmpty()) {
-            "Home"
-        } else {
-            "Welcome"
+    val profile by authViewModel.profile.collectAsState()
+    LaunchedEffect(profile) {
+        profile?.let {
+            studentName = it.full_name
+            studentEmail = it.email
+            studentMobile = it.mobile_number ?: studentMobile
+            studentDistrict = it.district ?: studentDistrict
+            studentState = it.state ?: studentState
         }
+    }
+
+    LaunchedEffect(Unit) {
+        val started = System.currentTimeMillis()
+        // Checks the stored token with the backend (refreshing it if expired).
+        val loggedIn = authViewModel.restoreSession()
+        val remaining = 2500 - (System.currentTimeMillis() - started)
+        if (remaining > 0) delay(remaining)
+        page = if (loggedIn) "Home" else "Welcome"
     }
 
     when (page) {
@@ -253,10 +256,6 @@ fun YTDSApp() {
             onBack = { page = "Welcome" }
         )
 
-        "Forgot" -> ForgotPasswordScreen(
-            onBack = { page = "Login" }
-        )
-
         "Home", "Categories", "Downloads", "Profile" -> {
 
             MainAppScreen(
@@ -268,7 +267,11 @@ fun YTDSApp() {
                 onOpenPage = { page = it },
                 onOpenProfilePage = { target ->
                     page = target
-                    selectedTab = target
+                    // Only real bottom-nav tabs may become the selected tab;
+                    // sub-pages like "PersonalDetails" keep the "Profile" tab.
+                    if (target in listOf("Home", "Categories", "Downloads", "Profile")) {
+                        selectedTab = target
+                    }
                 },
                 onProfileName = studentName,
                 onProfileEmail = studentEmail,
@@ -328,20 +331,27 @@ fun YTDSApp() {
             onEdit = { page = "EditProfile" }
         )
 
-        "EditProfile" -> EditProfileScreen(
-            initialName = studentName, initialEmail = studentEmail,
-            initialMobile = studentMobile, initialDistrict = studentDistrict,
-            initialState = studentState,
-            onBack = { page = "Profile" },
-            onSave = { name, email, mobile, district, stateValue ->
-                studentName = name
-                studentEmail = email
-                studentMobile = mobile
-                studentDistrict = district
-                studentState = stateValue
-                page = "PersonalDetails"
-            }
-        )
+        "EditProfile" -> {
+            val profileSaving by authViewModel.profileSaving.collectAsState()
+            val profileError by authViewModel.profileError.collectAsState()
+            EditProfileScreen(
+                initialName = studentName, initialEmail = studentEmail,
+                initialMobile = studentMobile, initialDistrict = studentDistrict,
+                initialState = studentState,
+                saving = profileSaving,
+                serverError = profileError,
+                onBack = {
+                    authViewModel.clearProfileError()
+                    page = "Profile"
+                },
+                onSave = { name, mobile, district, stateValue ->
+                    // Saved on the server; local fields update from the returned profile.
+                    authViewModel.updateProfile(name, mobile, district, stateValue) {
+                        page = "PersonalDetails"
+                    }
+                }
+            )
+        }
 
         "HelpSupport" -> HelpSupportScreen(onBack = { page = "Profile" })
         "PrivacyPolicy" -> LegalInfoScreen(title = "Privacy Policy", onBack = { page = "Profile" })
@@ -350,7 +360,11 @@ fun YTDSApp() {
 
         "DisableAccount" -> DisableAccountScreen(
             onBack = { page = "Profile" },
-            onConfirm = { page = "Welcome" }
+            onConfirm = {
+                authViewModel.logout()
+                page = "Welcome"
+                selectedTab = "Home"
+            }
         )
     }
 }
@@ -627,13 +641,7 @@ fun LoginScreen(
 ) {
     val context = LocalContext.current
     val authViewModel: AuthViewModel = viewModel {
-        AuthViewModel(
-            AuthRepository(
-                RetrofitClient.apiService,
-                context
-            ),
-            context
-        )
+        AuthViewModel(AuthRepository(RetrofitClient.apiService, context.applicationContext))
     }
 
     var email by remember { mutableStateOf("") }
@@ -719,8 +727,8 @@ fun LoginScreen(
 
                     PremiumField(
                         otp,
-                        { otp = it.filter { c -> c.isDigit() }.take(6) },
-                        "Enter 6 Digit OTP"
+                        { otp = it.filter { c -> c.isDigit() }.take(10) },
+                        "Enter OTP from email"
                     )
 
                     Spacer(Modifier.height(10.dp))
@@ -730,8 +738,15 @@ fun LoginScreen(
                         {
                             authViewModel.verifyLoginOTP(email, otp)
                         },
-                        otp.length == 6 && !loginLoading
+                        otp.length >= 6 && !loginLoading
                     )
+
+                    TextButton(
+                        onClick = { authViewModel.sendLoginOTP(email) },
+                        enabled = !loginLoading
+                    ) {
+                        Text("Resend code", color = RoyalBlue)
+                    }
                 }
 
                 if (loginError != null && loginError!!.isNotEmpty()) {
@@ -776,13 +791,7 @@ fun RegisterScreen(
 ) {
     val context = LocalContext.current
     val authViewModel: AuthViewModel = viewModel {
-        AuthViewModel(
-            AuthRepository(
-                RetrofitClient.apiService,
-                context
-            ),
-            context
-        )
+        AuthViewModel(AuthRepository(RetrofitClient.apiService, context.applicationContext))
     }
 
     var name by remember { mutableStateOf("") }
@@ -934,7 +943,7 @@ fun RegisterScreen(
                     Spacer(Modifier.height(8.dp))
 
                     Text(
-                        "Please enter the 6-digit OTP sent to\n$email",
+                        "Please enter the OTP sent to\n$email",
                         color = Muted,
                         fontSize = 13.sp
                     )
@@ -943,8 +952,8 @@ fun RegisterScreen(
 
                     PremiumField(
                         otp,
-                        { otp = it.filter { c -> c.isDigit() }.take(6) },
-                        "Enter 6 Digit OTP"
+                        { otp = it.filter { c -> c.isDigit() }.take(10) },
+                        "Enter OTP from email"
                     )
 
                     Spacer(Modifier.height(14.dp))
@@ -954,7 +963,7 @@ fun RegisterScreen(
                         {
                             authViewModel.verifyOTP(email, otp)
                         },
-                        otp.length == 6 && !regLoading
+                        otp.length >= 6 && !regLoading
                     )
 
                     Spacer(Modifier.height(14.dp))
@@ -981,7 +990,7 @@ fun RegisterScreen(
                     // Trigger cooldown upon successful resend
                     LaunchedEffect(resendSuccess) {
                         if (resendSuccess) {
-                            resendCooldown = 45
+                            resendCooldown = 60
                         }
                     }
                 }
@@ -1025,75 +1034,6 @@ fun RegisterScreen(
 // --------------------------------------------------
 // FORGOT PASSWORD
 // --------------------------------------------------
-
-@Composable
-fun ForgotPasswordScreen(onBack: () -> Unit) {
-
-    var mobile by remember { mutableStateOf("") }
-    var sent by remember { mutableStateOf(false) }
-
-    AppBackground {
-
-        Column(
-            Modifier
-                .fillMaxSize()
-                .padding(24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
-        ) {
-
-            AppLogo()
-
-            Spacer(Modifier.height(25.dp))
-
-            PremiumAuthCard {
-
-                Text(
-                    "Forgot Password?",
-                    color = Navy,
-                    fontSize = 24.sp,
-                    fontWeight = FontWeight.Bold
-                )
-
-                Text(
-                    "Enter your registered mobile number",
-                    color = Muted
-                )
-
-                Spacer(Modifier.height(20.dp))
-
-                PremiumField(
-                    mobile,
-                    { mobile = it.filter(Char::isDigit).take(10) },
-                    "Mobile Number"
-                )
-
-                Spacer(Modifier.height(18.dp))
-
-                PremiumButton(
-                    "SEND RESET OTP",
-                    { sent = true },
-                    mobile.length == 10
-                )
-
-                if (sent) {
-                    Text(
-                        "OTP request created (Demo). SMS service is not connected.",
-                        color = Teal,
-                        fontSize = 12.sp
-                    )
-                }
-
-                TextButton(
-                    onClick = onBack,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text("Back to Login", color = RoyalBlue)
-                }
-            }
-        }
-    }
-}
 
 // --------------------------------------------------
 // CATEGORY DATA
@@ -1285,6 +1225,7 @@ fun MainAppScreen(
             when (selectedTab) {
 
                 "Home" -> HomeScreen(
+                    studentName = onProfileName,
                     onOpenCategory = onOpenCategory,
                     onNotifications = {
                         onOpenPage("Notifications")
@@ -1326,6 +1267,7 @@ fun MainAppScreen(
 
 @Composable
 fun HomeScreen(
+    studentName: String,
     onOpenCategory: (String) -> Unit,
     onNotifications: () -> Unit,
     onSeeAll: () -> Unit
@@ -1364,8 +1306,11 @@ fun HomeScreen(
                         fontSize = 14.sp,
                         fontWeight = FontWeight.Bold
                     )
+                    // First name from the profile, e.g. "Aniket Underiya" -> "Aniket".
+                    val firstName = studentName.trim().substringBefore(" ")
+                        .takeIf { it.isNotBlank() && studentName != "Student Name" } ?: "Student"
                     Text(
-                        "Hello, Student! 👋",
+                        "Hello, $firstName! 👋",
                         color = White,
                         fontSize = 24.sp,
                         fontWeight = FontWeight.ExtraBold
@@ -2272,7 +2217,7 @@ fun DisableAccountScreen(
 
             text = {
                 Text(
-                    "This demo will return to the Welcome Screen. Actual account disabling requires backend support."
+                    "Account disabling is not available yet. You will be logged out of this device."
                 )
             },
 
@@ -2327,15 +2272,14 @@ fun PersonalDetailsScreen(name: String, email: String, mobile: String, district:
             }
             Spacer(Modifier.height(18.dp))
             PremiumButton("EDIT DETAILS", onEdit)
-            Text("Profile details are stored locally in this demo version.", color = Cyan, fontSize = 12.sp)
+            Text("Your details are saved to your YTDS EDU TECH account.", color = Cyan, fontSize = 12.sp)
         }
     }
 }
 
 @Composable
-fun EditProfileScreen(initialName: String, initialEmail: String, initialMobile: String, initialDistrict: String, initialState: String, onBack: () -> Unit, onSave: (String, String, String, String, String) -> Unit) {
+fun EditProfileScreen(initialName: String, initialEmail: String, initialMobile: String, initialDistrict: String, initialState: String, saving: Boolean, serverError: String?, onBack: () -> Unit, onSave: (String, String, String, String) -> Unit) {
     var name by remember { mutableStateOf(initialName) }
-    var email by remember { mutableStateOf(initialEmail) }
     var mobile by remember { mutableStateOf(initialMobile) }
     var district by remember { mutableStateOf(initialDistrict) }
     var stateValue by remember { mutableStateOf(initialState) }
@@ -2347,15 +2291,21 @@ fun EditProfileScreen(initialName: String, initialEmail: String, initialMobile: 
             Spacer(Modifier.height(18.dp))
             PremiumAuthCard {
                 PremiumField(name, { name = it }, "Full Name"); Spacer(Modifier.height(10.dp))
-                PremiumField(email, { email = it }, "Email Address"); Spacer(Modifier.height(10.dp))
+                // Email is the login identity: shown, but not editable.
+                PremiumField(initialEmail, { }, "Email Address (cannot be changed)"); Spacer(Modifier.height(10.dp))
                 PremiumField(mobile, { mobile = it.filter(Char::isDigit).take(10) }, "Mobile Number"); Spacer(Modifier.height(10.dp))
                 PremiumField(district, { district = it }, "District"); Spacer(Modifier.height(10.dp))
                 PremiumField(stateValue, { stateValue = it }, "State"); Spacer(Modifier.height(15.dp))
-                if (message.isNotBlank()) Text(message, color = Color.Red, fontSize = 12.sp)
-                PremiumButton("SAVE CHANGES", {
-                    if (name.isBlank() || email.isBlank() || !android.util.Patterns.EMAIL_ADDRESS.matcher(email).matches()) message = "Enter a name and valid email address"
-                    else onSave(name.trim(), email.trim(), mobile.trim(), district.trim(), stateValue.trim())
-                })
+                val shownError = message.ifBlank { serverError.orEmpty() }
+                if (shownError.isNotBlank()) Text(shownError, color = Color.Red, fontSize = 12.sp)
+                PremiumButton(if (saving) "SAVING..." else "SAVE CHANGES", {
+                    message = when {
+                        name.isBlank() || district.isBlank() || stateValue.isBlank() -> "Name, district and state are required"
+                        mobile.length != 10 -> "Enter a 10-digit mobile number"
+                        else -> ""
+                    }
+                    if (message.isEmpty()) onSave(name.trim(), mobile.trim(), district.trim(), stateValue.trim())
+                }, !saving)
             }
         }
     }

@@ -1,6 +1,5 @@
 package com.ytdsedutech.app.ui.viewmodel
 
-import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.ytdsedutech.app.data.repository.AuthRepository
@@ -10,12 +9,13 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
+/**
+ * Holds auth UI state. It takes no Context: the repository is built with the
+ * application context, so the ViewModel never keeps a destroyed Activity alive.
+ */
 class AuthViewModel(
-    private val authRepository: AuthRepository,
-    private val context: Context
+    private val authRepository: AuthRepository
 ) : ViewModel() {
-
-    private val TAG = "AuthViewModel"
 
     // --- Registration States ---
     private val _registrationLoading = MutableStateFlow(false)
@@ -62,19 +62,86 @@ class AuthViewModel(
     private val _userFullName = MutableStateFlow<String?>(null)
     val userFullName: StateFlow<String?> = _userFullName.asStateFlow()
 
+    private val _profile = MutableStateFlow<Profile?>(null)
+    val profile: StateFlow<Profile?> = _profile.asStateFlow()
+
+    // --- Profile editing ---
+    private val _profileSaving = MutableStateFlow(false)
+    val profileSaving: StateFlow<Boolean> = _profileSaving.asStateFlow()
+
+    private val _profileError = MutableStateFlow<String?>(null)
+    val profileError: StateFlow<String?> = _profileError.asStateFlow()
+
     init {
-        viewModelScope.launch {
-            authRepository.getAccessToken().collect { _accessToken.value = it }
+        viewModelScope.launch { authRepository.getAccessToken().collect { _accessToken.value = it } }
+        viewModelScope.launch { authRepository.getUserId().collect { _userId.value = it } }
+        viewModelScope.launch { authRepository.getUserEmail().collect { _userEmail.value = it } }
+        viewModelScope.launch { authRepository.getUserFullName().collect { _userFullName.value = it } }
+    }
+
+    /**
+     * Called from the splash screen. Checks the stored session with the backend
+     * (refreshing an expired token). Returns true if the student is logged in.
+     * When the server cannot be reached, the cached session is kept.
+     */
+    suspend fun restoreSession(): Boolean {
+        if (!authRepository.hasStoredSession()) return false
+        return when (val result = authRepository.getProfile()) {
+            is ApiResult.Success -> {
+                _profile.value = result.data.profile
+                true
+            }
+            is ApiResult.Error -> {
+                val code = result.code
+                if (code == null) {
+                    true
+                } else {
+                    if (code == 401 || code == 403 || code == 404) authRepository.clearSession()
+                    false
+                }
+            }
         }
+    }
+
+    fun loadProfile() {
         viewModelScope.launch {
-            authRepository.getUserId().collect { _userId.value = it }
+            val result = authRepository.getProfile()
+            if (result is ApiResult.Success) _profile.value = result.data.profile
         }
+    }
+
+    /** Save profile changes on the server; [onSaved] runs only if the server accepted them. */
+    fun updateProfile(
+        fullName: String,
+        mobileNumber: String,
+        district: String,
+        state: String,
+        onSaved: () -> Unit
+    ) {
         viewModelScope.launch {
-            authRepository.getUserEmail().collect { _userEmail.value = it }
+            _profileSaving.value = true
+            _profileError.value = null
+            val result = authRepository.updateProfile(
+                UpdateProfileRequest(
+                    full_name = fullName.trim(),
+                    mobile_number = mobileNumber.trim(),
+                    district = district.trim(),
+                    state = state.trim()
+                )
+            )
+            _profileSaving.value = false
+            when (result) {
+                is ApiResult.Success -> {
+                    _profile.value = result.data.profile
+                    onSaved()
+                }
+                is ApiResult.Error -> _profileError.value = result.message
+            }
         }
-        viewModelScope.launch {
-            authRepository.getUserFullName().collect { _userFullName.value = it }
-        }
+    }
+
+    fun clearProfileError() {
+        _profileError.value = null
     }
 
     // --- Registration ---
@@ -92,30 +159,22 @@ class AuthViewModel(
             _registrationLoading.value = true
             _registrationError.value = null
 
-            val response = authRepository.register(
+            val result = authRepository.register(
                 RegisterRequest(
-                    full_name = fullName,
-                    mobile_number = mobileNumber,
-                    email = email,
-                    district = district,
-                    state = state,
+                    full_name = fullName.trim(),
+                    mobile_number = mobileNumber.trim(),
+                    email = normalizeEmail(email),
+                    district = district.trim(),
+                    state = state.trim(),
                     password = password,
                     confirm_password = confirmPassword
                 )
             )
-
             _registrationLoading.value = false
 
-            if (response.isSuccessful) {
-                val body = response.body()
-                if (body?.success == true) {
-                    _otpSent.value = true
-                } else {
-                    _registrationError.value = body?.message ?: "Registration failed."
-                }
-            } else {
-                val errorBody = response.errorBody()?.string()
-                _registrationError.value = errorBody ?: "Registration failed: ${response.code()}"
+            when (result) {
+                is ApiResult.Success -> _otpSent.value = true
+                is ApiResult.Error -> _registrationError.value = result.message
             }
         }
     }
@@ -125,24 +184,16 @@ class AuthViewModel(
             _registrationLoading.value = true
             _registrationError.value = null
 
-            val response = authRepository.verifyOTP(VerifyOTPRequest(email, otp))
-
+            val result = authRepository.verifyOTP(VerifyOTPRequest(normalizeEmail(email), otp.trim()))
             _registrationLoading.value = false
 
-            if (response.isSuccessful) {
-                val body = response.body()
-                if (body?.success == true) {
-                    _registrationSuccess.value = true
+            when (result) {
+                is ApiResult.Success -> {
+                    _profile.value = result.data.profile
                     _otpSent.value = false
-                    if (body.session != null) {
-                        _accessToken.value = body.session.access_token
-                    }
-                } else {
-                    _registrationError.value = body?.message ?: "Verification failed."
+                    _registrationSuccess.value = true
                 }
-            } else {
-                val errorBody = response.errorBody()?.string()
-                _registrationError.value = errorBody ?: "Verification failed: ${response.code()}"
+                is ApiResult.Error -> _registrationError.value = result.message
             }
         }
     }
@@ -154,20 +205,12 @@ class AuthViewModel(
             _registrationError.value = null
             _loginError.value = null
 
-            val response = authRepository.resendOTP(SendLoginOTPRequest(email))
-
+            val result = authRepository.resendOTP(SendLoginOTPRequest(normalizeEmail(email)))
             _resendLoading.value = false
 
-            if (response.isSuccessful) {
-                val body = response.body()
-                if (body?.success == true) {
-                    _resendSuccess.value = true
-                } else {
-                    _registrationError.value = body?.message ?: "Failed to resend OTP."
-                }
-            } else {
-                val errorBody = response.errorBody()?.string()
-                _registrationError.value = errorBody ?: "Resend OTP failed: ${response.code()}"
+            when (result) {
+                is ApiResult.Success -> _resendSuccess.value = true
+                is ApiResult.Error -> _registrationError.value = result.message
             }
         }
     }
@@ -179,20 +222,12 @@ class AuthViewModel(
             _loginLoading.value = true
             _loginError.value = null
 
-            val response = authRepository.sendLoginOTP(SendLoginOTPRequest(email))
-
+            val result = authRepository.sendLoginOTP(SendLoginOTPRequest(normalizeEmail(email)))
             _loginLoading.value = false
 
-            if (response.isSuccessful) {
-                val body = response.body()
-                if (body?.success == true) {
-                    _loginOtpSent.value = true
-                } else {
-                    _loginError.value = body?.message ?: "Failed to send login OTP."
-                }
-            } else {
-                val errorBody = response.errorBody()?.string()
-                _loginError.value = errorBody ?: "Login OTP failed: ${response.code()}"
+            when (result) {
+                is ApiResult.Success -> _loginOtpSent.value = true
+                is ApiResult.Error -> _loginError.value = result.message
             }
         }
     }
@@ -202,33 +237,30 @@ class AuthViewModel(
             _loginLoading.value = true
             _loginError.value = null
 
-            val response = authRepository.verifyLoginOTP(VerifyLoginOTPRequest(email, otp))
-
+            val result = authRepository.verifyLoginOTP(VerifyLoginOTPRequest(normalizeEmail(email), otp.trim()))
             _loginLoading.value = false
 
-            if (response.isSuccessful) {
-                val body = response.body()
-                if (body?.success == true) {
+            when (result) {
+                is ApiResult.Success -> {
+                    _profile.value = result.data.profile
                     _loginSuccess.value = true
-                    _accessToken.value = body.session?.access_token
-                } else {
-                    _loginError.value = body?.message ?: "Login verification failed."
                 }
-            } else {
-                val errorBody = response.errorBody()?.string()
-                _loginError.value = errorBody ?: "Login verification failed: ${response.code()}"
+                is ApiResult.Error -> _loginError.value = result.message
             }
         }
     }
 
     fun logout() {
         viewModelScope.launch {
-            authRepository.clearSession()
+            authRepository.logout()
             _loginSuccess.value = false
             _accessToken.value = null
+            _profile.value = null
             _loginOtpSent.value = false
             _registrationSuccess.value = false
             _otpSent.value = false
         }
     }
+
+    private fun normalizeEmail(email: String) = email.trim().lowercase()
 }

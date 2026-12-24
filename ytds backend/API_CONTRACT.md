@@ -9,6 +9,37 @@
 
 ---
 
+## Changes in this revision (auth/OTP fixes)
+
+| Area | Behaviour now |
+|------|---------------|
+| Email | Trimmed and lower-cased before any lookup (Supabase stores emails in lower case). |
+| Mobile | `+91`, leading `0`, spaces and dashes are stripped; must then be exactly 10 digits. |
+| OTP | 6–10 digits (Supabase default is 6; length is configurable in the dashboard). |
+| Rate limits | Counted per action (`register`, `send`, `verify`) and per email, 5 per 60 s each. |
+| Supabase resend cooldown | Returned as **429** with a "please wait" message instead of 500; on `/register` the pending row is kept so the code already sent still works. |
+| Expired pending rows | No longer block a mobile number for another email; they are cleared on the next registration attempt. |
+| `/send-login-otp`, `/resend-otp` | **404** when the email has neither a profile nor a pending registration (no email is sent). |
+| `/verify-login-otp` | Returns `profile` (plus `user` and `session`), like `/verify-otp`. If the student never finished registering but a pending row exists, the profile is created. With no profile and no pending row the response is **403**. |
+| `/verify-otp` | Response now also includes `message` and `user`; `profile` includes mobile, district and state. |
+| New: `POST /auth/refresh-token` | Swaps a refresh token for a new session. |
+| New: `PATCH /auth/profile` | Bearer token required. Body: any of `full_name`, `mobile_number`, `district`, `state` (other fields are ignored; email cannot change). Runs with the student's token, so RLS limits it to their own row. 400 if the mobile belongs to another student. Returns `{"success", "message", "profile"}`. |
+| New: `POST /auth/logout` | Bearer token required. Revokes this device's session in Supabase; always returns 200. |
+| `/profile` | Missing header is **401** (was 422); `bearer` is case-insensitive; "no profile" is a real 404 (it used to surface as 500). |
+
+### Supabase setup required for email OTP codes
+
+Supabase emails a **link** by default, not a code. In Dashboard → Authentication → Email Templates, add `{{ .Token }}` to **both** templates:
+
+- **Confirm signup**: used for the first code a newly registered (unconfirmed) student receives.
+- **Magic Link**: used for every login code and resend after that.
+
+Example body: `<p>Your YTDS EDU TECH verification code is: <strong>{{ .Token }}</strong></p>`
+
+Supabase's built-in email service sends only a few emails per hour. Configure custom SMTP (Authentication → SMTP Settings) before real students use the app.
+
+---
+
 ## Base URL
 All endpoints are prefixed with `/auth`.  
 Root: `GET /` → `{"success": true, "message": "Education App API is running"}`  
@@ -206,6 +237,18 @@ Health: `GET /health` → `{"status": "healthy"}`
 | 401 | Invalid login OTP / Invalid or expired login OTP | `verify_otp` failed |
 | 422 | Validation error |
 | 429 | Rate limited |
+
+---
+
+### 5b. POST /auth/refresh-token
+
+**Request body:** `{"refresh_token": "<refresh_token from the last session>"}`
+
+**Success (200):** `{"success": true, "session": {"access_token": "...", "refresh_token": "...", "expires_in": 3600}}`
+
+**Errors:** 401 `Session expired. Please login again.` (the app should clear its stored session) · 422 missing field.
+
+Access tokens expire after about 1 hour. The Android app calls this endpoint when `/auth/profile` returns 401, then retries once.
 
 ---
 

@@ -1,7 +1,21 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
 }
+
+// Backend URL for debug builds. Default: http://127.0.0.1:8001/, which reaches
+// the FastAPI server on this PC through `adb reverse tcp:8001 tcp:8001`
+// (USB cable or emulator; nothing is exposed on Wi-Fi).
+// To use Wi-Fi instead, put this line in local.properties (not committed):
+//   ytds.devBaseUrl=http://<your-PC-IP>:8001/
+val localProperties = Properties()
+val localPropertiesFile = rootProject.file("local.properties")
+if (localPropertiesFile.exists()) {
+    localPropertiesFile.inputStream().use { stream -> localProperties.load(stream) }
+}
+val devBaseUrl: String = localProperties.getProperty("ytds.devBaseUrl") ?: "http://127.0.0.1:8001/"
 
 android {
     namespace = "com.ytdsedutech.app"
@@ -17,6 +31,10 @@ android {
         versionName = "1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+        // Release builds must talk to the backend over HTTPS. Replace with your real domain.
+        buildConfigField("String", "BASE_URL", "\"https://api.example.com/\"")
+        manifestPlaceholders["usesCleartextTraffic"] = "false"
     }
 
     buildTypes {
@@ -26,7 +44,10 @@ android {
             }
         }
         debug {
-            buildConfigField("String", "BASE_URL", "\"http://192.168.137.1:8001/\"")
+            // Local FastAPI server on your PC; see devBaseUrl at the top of this file.
+            buildConfigField("String", "BASE_URL", "\"$devBaseUrl\"")
+            // Plain HTTP is allowed only in debug builds.
+            manifestPlaceholders["usesCleartextTraffic"] = "true"
         }
     }
     compileOptions {

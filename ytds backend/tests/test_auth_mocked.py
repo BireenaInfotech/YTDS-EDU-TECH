@@ -492,8 +492,13 @@ class TestResendOTP:
         admin.table("pending_registrations").update.assert_called_once()
 
     def test_successful_resend_without_pending(self):
-        """No pending registration (login resend) → OTP sent → 200."""
-        admin = _build_admin_mock(table_data_map={"pending_registrations": []})
+        """No pending registration but a profile exists (login resend) → OTP sent → 200."""
+        admin = _build_admin_mock(
+            table_data_map={
+                "pending_registrations": [],
+                "student_profiles": [{"id": TEST_UUID, "email": AUTH_ADMIN_EMAIL}],
+            }
+        )
         sup = _build_supabase_mock()
         with _register_patch() as (m_admin, m_sup):
             m_admin.return_value = admin
@@ -523,7 +528,9 @@ class TestResendOTP:
 
     def test_resend_rate_limiting(self):
         """Too many resend attempts for same email → 429."""
-        admin = _build_admin_mock(table_data_map={"pending_registrations": []})
+        admin = _build_admin_mock(
+            table_data_map={"student_profiles": [{"id": TEST_UUID, "email": AUTH_ADMIN_EMAIL}]}
+        )
         sup = _build_supabase_mock()
         with _register_patch() as (m_admin, m_sup):
             m_admin.return_value = admin
@@ -542,7 +549,10 @@ class TestLoginOTP:
     def test_send_login_otp_success(self):
         """send-login-otp → 200."""
         sup = _build_supabase_mock()
-        with patch("app.routes.auth.get_supabase", return_value=sup):
+        admin = _build_admin_mock(table_data_map={"student_profiles": [{"id": TEST_UUID, "full_name": "Test Student", "email": AUTH_ADMIN_EMAIL}]})
+        with _register_patch() as (m_admin, m_sup):
+            m_admin.return_value = admin
+            m_sup.return_value = sup
             resp = client.post("/auth/send-login-otp", json={"email": AUTH_ADMIN_EMAIL})
         assert resp.status_code == 200, resp.text
         assert resp.json()["success"] is True
@@ -550,7 +560,10 @@ class TestLoginOTP:
     def test_send_login_otp_failure(self):
         """send-login-otp SMTP failure → 400."""
         sup = _build_supabase_mock(sign_in_with_otp_ok=False)
-        with patch("app.routes.auth.get_supabase", return_value=sup):
+        admin = _build_admin_mock(table_data_map={"student_profiles": [{"id": TEST_UUID, "full_name": "Test Student", "email": AUTH_ADMIN_EMAIL}]})
+        with _register_patch() as (m_admin, m_sup):
+            m_admin.return_value = admin
+            m_sup.return_value = sup
             resp = client.post("/auth/send-login-otp", json={"email": AUTH_ADMIN_EMAIL})
         assert resp.status_code == 400, resp.text
 
@@ -570,7 +583,10 @@ class TestLoginOTP:
         sup = _build_supabase_mock(
             verify_otp_response=MagicMock(session=session, user=user)
         )
-        with patch("app.routes.auth.get_supabase", return_value=sup):
+        admin = _build_admin_mock(table_data_map={"student_profiles": [{"id": TEST_UUID, "full_name": "Test Student", "email": AUTH_ADMIN_EMAIL}]})
+        with _register_patch() as (m_admin, m_sup):
+            m_admin.return_value = admin
+            m_sup.return_value = sup
             resp = client.post(
                 "/auth/verify-login-otp", json={"email": AUTH_ADMIN_EMAIL, "otp": "123456"}
             )
@@ -580,6 +596,9 @@ class TestLoginOTP:
         assert body["message"] == "Login successful"
         assert body["user"]["id"] == TEST_UUID
         assert body["session"]["access_token"] == "at"
+        # Android stores the session only when a profile is present
+        assert body["profile"]["id"] == TEST_UUID
+        assert body["profile"]["full_name"] == "Test Student"
 
     def test_verify_login_otp_invalid(self):
         """Invalid login OTP → 401."""
@@ -598,9 +617,9 @@ class TestLoginOTP:
 
 class TestProfile:
     def test_get_profile_unauthorized_missing_header(self):
-        """No Authorization header → 422."""
+        """No Authorization header → 401."""
         resp = client.get("/auth/profile")
-        assert resp.status_code == 422
+        assert resp.status_code == 401
 
     def test_get_profile_invalid_token(self):
         """Invalid bearer token → 401."""
@@ -614,8 +633,8 @@ class TestProfile:
         sup = _build_supabase_mock(get_user_ok=True)
         # postgrest.auth returns the client itself for chaining
         sup.postgrest.auth.return_value = sup
-        sup.table.return_value.select.return_value.eq.return_value.single.return_value.execute.return_value = (
-            MagicMock(data={"id": TEST_UUID, "full_name": "Test Student", "email": AUTH_ADMIN_EMAIL})
+        sup.table.return_value.select.return_value.eq.return_value.limit.return_value.execute.return_value = (
+            MagicMock(data=[{"id": TEST_UUID, "full_name": "Test Student", "email": AUTH_ADMIN_EMAIL}])
         )
         with patch("app.routes.auth.get_supabase", return_value=sup):
             resp = client.get(
@@ -630,8 +649,8 @@ class TestProfile:
         """Valid token but no profile → 404."""
         sup = _build_supabase_mock(get_user_ok=True)
         sup.postgrest.auth.return_value = sup
-        sup.table.return_value.select.return_value.eq.return_value.single.return_value.execute.return_value = (
-            MagicMock(data=None)
+        sup.table.return_value.select.return_value.eq.return_value.limit.return_value.execute.return_value = (
+            MagicMock(data=[])
         )
         with patch("app.routes.auth.get_supabase", return_value=sup):
             resp = client.get(

@@ -1,7 +1,10 @@
+import logging
 
 from fastapi import FastAPI
 
 from app.routes.auth import router as auth_router
+
+logging.basicConfig(level=logging.INFO)
 
 app = FastAPI(
     title="Education App API",

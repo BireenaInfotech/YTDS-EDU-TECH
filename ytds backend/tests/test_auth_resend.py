@@ -16,7 +16,10 @@ client = TestClient(app)
 @patch("app.routes.auth.get_supabase")
 def test_resend_otp_no_pending(mock_get_supabase, mock_get_admin):
     mock_admin = MagicMock()
-    mock_admin.table().select().eq().execute.return_value = MagicMock(data=[])
+    # No pending registration, but the student has a profile (login resend)
+    mock_admin.table().select().eq().execute.return_value = MagicMock(
+        data=[{"email": "test@example.com"}]
+    )
     mock_get_admin.return_value = mock_admin
 
     mock_sup = MagicMock()

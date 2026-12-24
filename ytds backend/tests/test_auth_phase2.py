@@ -30,4 +30,4 @@ def test_password_mismatch():
 
 def test_missing_auth_header():
     response = client.get("/auth/profile")
-    assert response.status_code == 422 # Missing Authorization header
+    assert response.status_code == 401  # Missing Authorization header
