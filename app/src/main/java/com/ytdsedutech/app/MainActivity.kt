@@ -21,6 +21,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.runtime.snapshots.SnapshotStateMap
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.core.os.ConfigurationCompat
@@ -195,11 +196,25 @@ fun YTDSApp() {
     var selectedTab by rememberSaveable { mutableStateOf("Home") }
     var selectedCategory by rememberSaveable { mutableStateOf("") }
     var selectedFeature by rememberSaveable { mutableStateOf("") }
-    var studentName by rememberSaveable { mutableStateOf<String?>(null) }
-    var studentEmail by rememberSaveable { mutableStateOf("student@example.com") }
-    var studentMobile by rememberSaveable { mutableStateOf("") }
-    var studentDistrict by rememberSaveable { mutableStateOf("") }
-    var studentState by rememberSaveable { mutableStateOf("") }
+    val context = LocalContext.current.applicationContext
+    val profilePreferences = remember(context) {
+        context.getSharedPreferences("student_profile", android.content.Context.MODE_PRIVATE)
+    }
+    var studentName by remember(profilePreferences) {
+        mutableStateOf(profilePreferences.getString("name", null))
+    }
+    var studentEmail by remember(profilePreferences) {
+        mutableStateOf(profilePreferences.getString("email", "student@example.com").orEmpty())
+    }
+    var studentMobile by remember(profilePreferences) {
+        mutableStateOf(profilePreferences.getString("mobile", "").orEmpty())
+    }
+    var studentDistrict by remember(profilePreferences) {
+        mutableStateOf(profilePreferences.getString("district", "").orEmpty())
+    }
+    var studentState by remember(profilePreferences) {
+        mutableStateOf(profilePreferences.getString("state", "").orEmpty())
+    }
     val defaultStudentName = stringResource(R.string.profile_default_name)
     val stringListSaver = listSaver<SnapshotStateList<String>, String>(
         save = { it.toList() },
@@ -326,6 +341,13 @@ fun YTDSApp() {
                 studentMobile = mobile
                 studentDistrict = district
                 studentState = stateValue
+                profilePreferences.edit()
+                    .putString("name", studentName)
+                    .putString("email", email)
+                    .putString("mobile", mobile)
+                    .putString("district", district)
+                    .putString("state", stateValue)
+                    .apply()
                 page = "PersonalDetails"
             }
         )
