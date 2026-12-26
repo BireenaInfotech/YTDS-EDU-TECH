@@ -27,6 +27,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.core.os.ConfigurationCompat
 import androidx.core.os.LocaleListCompat
 import androidx.activity.compose.setContent
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -531,7 +532,8 @@ fun PremiumField(
     value: String,
     onValueChange: (String) -> Unit,
     label: String,
-    password: Boolean = false
+    password: Boolean = false,
+    isError: Boolean = false
 ) {
     OutlinedTextField(
         value = value,
@@ -539,6 +541,7 @@ fun PremiumField(
         label = { Text(label) },
         modifier = Modifier.fillMaxWidth(),
         singleLine = true,
+        isError = isError,
         visualTransformation = if (password)
             PasswordVisualTransformation()
         else androidx.compose.ui.text.input.VisualTransformation.None,
@@ -2308,34 +2311,101 @@ fun PersonalDetailsScreen(name: String, email: String, mobile: String, district:
 }
 
 @Composable
-fun EditProfileScreen(initialName: String, initialEmail: String, initialMobile: String, initialDistrict: String, initialState: String, onBack: () -> Unit, onSave: (String, String, String, String, String) -> Unit) {
-    var name by remember { mutableStateOf(initialName) }
-    var email by remember { mutableStateOf(initialEmail) }
-    var mobile by remember { mutableStateOf(initialMobile) }
-    var district by remember { mutableStateOf(initialDistrict) }
-    var stateValue by remember { mutableStateOf(initialState) }
-    var invalidDetails by remember { mutableStateOf(false) }
+fun EditProfileScreen(
+    initialName: String,
+    initialEmail: String,
+    initialMobile: String,
+    initialDistrict: String,
+    initialState: String,
+    onBack: () -> Unit,
+    onSave: (String, String, String, String, String) -> Unit
+) {
+    var name by rememberSaveable { mutableStateOf(initialName) }
+    var email by rememberSaveable { mutableStateOf(initialEmail) }
+    var mobile by rememberSaveable { mutableStateOf(initialMobile) }
+    var district by rememberSaveable { mutableStateOf(initialDistrict) }
+    var stateValue by rememberSaveable { mutableStateOf(initialState) }
+    var submitted by rememberSaveable { mutableStateOf(false) }
+    var showDiscardDialog by rememberSaveable { mutableStateOf(false) }
+
+    val hasChanges = name != initialName || email != initialEmail || mobile != initialMobile ||
+        district != initialDistrict || stateValue != initialState
+    val nameError = submitted && name.isBlank()
+    val emailError = submitted && !android.util.Patterns.EMAIL_ADDRESS.matcher(email.trim()).matches()
+    val mobileError = submitted && mobile.isNotBlank() && !mobile.matches(Regex("[0-9]{10}"))
+
+    val requestBack = {
+        if (hasChanges) showDiscardDialog = true else onBack()
+    }
+    BackHandler(onBack = requestBack)
+
+    if (showDiscardDialog) {
+        AlertDialog(
+            onDismissRequest = { showDiscardDialog = false },
+            title = { Text(stringResource(R.string.profile_discard_title)) },
+            text = { Text(stringResource(R.string.profile_discard_message)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    showDiscardDialog = false
+                    onBack()
+                }) { Text(stringResource(R.string.profile_discard)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDiscardDialog = false }) {
+                    Text(stringResource(R.string.profile_keep_editing))
+                }
+            }
+        )
+    }
+
     AppBackground {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp)) {
-            TextButton(onClick = onBack) { Text(stringResource(R.string.settings_back), color = Cyan) }
+            TextButton(onClick = requestBack) { Text(stringResource(R.string.settings_back), color = Cyan) }
             Text(stringResource(R.string.profile_edit), color = White, fontSize = 26.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(18.dp))
             PremiumAuthCard {
-                PremiumField(name, { name = it }, stringResource(R.string.field_full_name)); Spacer(Modifier.height(10.dp))
-                PremiumField(email, { email = it }, stringResource(R.string.field_email)); Spacer(Modifier.height(10.dp))
-                PremiumField(mobile, { mobile = it.filter(Char::isDigit).take(10) }, stringResource(R.string.field_mobile)); Spacer(Modifier.height(10.dp))
-                PremiumField(district, { district = it }, stringResource(R.string.field_district)); Spacer(Modifier.height(10.dp))
-                PremiumField(stateValue, { stateValue = it }, stringResource(R.string.field_state)); Spacer(Modifier.height(15.dp))
-                if (invalidDetails) {
-                    Text(stringResource(R.string.profile_invalid_name_email), color = Color.Red, fontSize = 12.sp)
-                }
+                PremiumField(name, { name = it }, stringResource(R.string.field_full_name), isError = nameError)
+                if (nameError) ProfileFieldError(R.string.profile_name_required)
+                Spacer(Modifier.height(10.dp))
+
+                PremiumField(email, { email = it }, stringResource(R.string.field_email), isError = emailError)
+                if (emailError) ProfileFieldError(R.string.profile_email_invalid)
+                Spacer(Modifier.height(10.dp))
+
+                PremiumField(
+                    mobile,
+                    { mobile = it.filter(Char::isDigit).take(10) },
+                    stringResource(R.string.field_mobile),
+                    isError = mobileError
+                )
+                if (mobileError) ProfileFieldError(R.string.profile_mobile_invalid)
+                Spacer(Modifier.height(10.dp))
+
+                PremiumField(district, { district = it }, stringResource(R.string.field_district))
+                Spacer(Modifier.height(10.dp))
+                PremiumField(stateValue, { stateValue = it }, stringResource(R.string.field_state))
+                Spacer(Modifier.height(15.dp))
                 PremiumButton(stringResource(R.string.profile_save_changes), {
-                    if (name.isBlank() || email.isBlank() || !android.util.Patterns.EMAIL_ADDRESS.matcher(email).matches()) invalidDetails = true
-                    else onSave(name.trim(), email.trim(), mobile.trim(), district.trim(), stateValue.trim())
+                    submitted = true
+                    val validEmail = android.util.Patterns.EMAIL_ADDRESS.matcher(email.trim()).matches()
+                    val validMobile = mobile.isBlank() || mobile.matches(Regex("[0-9]{10}"))
+                    if (name.isNotBlank() && validEmail && validMobile) {
+                        onSave(name.trim(), email.trim(), mobile.trim(), district.trim(), stateValue.trim())
+                    }
                 })
             }
         }
     }
+}
+
+@Composable
+private fun ProfileFieldError(@StringRes message: Int) {
+    Text(
+        stringResource(message),
+        color = MaterialTheme.colorScheme.error,
+        fontSize = 12.sp,
+        modifier = Modifier.padding(start = 12.dp, top = 4.dp)
+    )
 }
 
 @Composable

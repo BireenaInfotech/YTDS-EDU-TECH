@@ -202,4 +202,11 @@
     <string name="progress_score">Latest practice test score: %1$s</string>
     <string name="progress_score_fraction">%1$d / %2$d</string>
     <string name="category_demo_content">Demo content for %1$s. Real content will be managed from the Admin Panel in a later phase.</string>
+    <string name="profile_name_required">Enter your name</string>
+    <string name="profile_email_invalid">Enter a valid email address</string>
+    <string name="profile_mobile_invalid">Enter a 10-digit mobile number or leave it blank</string>
+    <string name="profile_discard_title">Discard changes?</string>
+    <string name="profile_discard_message">Your unsaved profile changes will be lost.</string>
+    <string name="profile_discard">Discard</string>
+    <string name="profile_keep_editing">Keep editing</string>
 </resources>

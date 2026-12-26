@@ -202,4 +202,11 @@
     <string name="progress_score">पिछले अभ्यास टेस्ट के अंक: %1$s</string>
     <string name="progress_score_fraction">%1$d / %2$d</string>
     <string name="category_demo_content">%1$s के लिए डेमो सामग्री। आगे चलकर अध्ययन सामग्री एडमिन पैनल से प्रबंधित की जाएगी।</string>
+    <string name="profile_name_required">अपना नाम दर्ज करें</string>
+    <string name="profile_email_invalid">मान्य ईमेल पता दर्ज करें</string>
+    <string name="profile_mobile_invalid">10 अंकों का मोबाइल नंबर दर्ज करें या खाली छोड़ें</string>
+    <string name="profile_discard_title">बदलाव छोड़ दें?</string>
+    <string name="profile_discard_message">प्रोफ़ाइल के बिना सहेजे गए बदलाव खो जाएँगे।</string>
+    <string name="profile_discard">बदलाव छोड़ें</string>
+    <string name="profile_keep_editing">संपादन जारी रखें</string>
 </resources>
