@@ -8,11 +8,23 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.runtime.LaunchedEffect
 import kotlinx.coroutines.delay
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.foundation.Image
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.graphics.graphicsLayer
 import android.os.Bundle
-import androidx.activity.ComponentActivity
+import androidx.annotation.StringRes
+import androidx.appcompat.app.AppCompatActivity
+import androidx.appcompat.app.AppCompatDelegate
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.mapSaver
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.snapshots.SnapshotStateList
+import androidx.compose.runtime.snapshots.SnapshotStateMap
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.core.os.ConfigurationCompat
+import androidx.core.os.LocaleListCompat
 import androidx.activity.compose.setContent
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.background
@@ -33,7 +45,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import kotlinx.coroutines.delay
 
 // --------------------------------------------------
 // GLOSSY BLUE + PURPLE COLOR PALETTE
@@ -97,7 +108,7 @@ private val ProfileBackground = Color(0xFFFF4D0A)
 // MAIN ACTIVITY
 // --------------------------------------------------
 
-class MainActivity : ComponentActivity() {
+class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
@@ -180,22 +191,34 @@ fun AppLogo(size: androidx.compose.ui.unit.Dp = 78.dp) {
 @Composable
 fun YTDSApp() {
 
-    var page by remember { mutableStateOf("Splash") }
-    var selectedTab by remember { mutableStateOf("Home") }
-    var selectedCategory by remember { mutableStateOf("") }
-    var selectedFeature by remember { mutableStateOf("") }
-    var studentName by remember { mutableStateOf("Student Name") }
-    var studentEmail by remember { mutableStateOf("student@example.com") }
-    var studentMobile by remember { mutableStateOf("") }
-    var studentDistrict by remember { mutableStateOf("") }
-    var studentState by remember { mutableStateOf("") }
-    val completedLessons = remember { mutableStateListOf<String>() }
-    val quizScores = remember { mutableStateMapOf<String, Int>() }
-    val savedMaterials = remember { mutableStateListOf<String>() }
+    var page by rememberSaveable { mutableStateOf("Splash") }
+    var selectedTab by rememberSaveable { mutableStateOf("Home") }
+    var selectedCategory by rememberSaveable { mutableStateOf("") }
+    var selectedFeature by rememberSaveable { mutableStateOf("") }
+    var studentName by rememberSaveable { mutableStateOf<String?>(null) }
+    var studentEmail by rememberSaveable { mutableStateOf("student@example.com") }
+    var studentMobile by rememberSaveable { mutableStateOf("") }
+    var studentDistrict by rememberSaveable { mutableStateOf("") }
+    var studentState by rememberSaveable { mutableStateOf("") }
+    val defaultStudentName = stringResource(R.string.profile_default_name)
+    val stringListSaver = listSaver<SnapshotStateList<String>, String>(
+        save = { it.toList() },
+        restore = { it.toMutableStateList() }
+    )
+    val completedLessons = rememberSaveable(saver = stringListSaver) { mutableStateListOf<String>() }
+    val quizScores = rememberSaveable(
+        saver = mapSaver<SnapshotStateMap<String, Int>>(
+            save = { it.toMap() },
+            restore = { scores -> scores.map { (key, value) -> key to (value as Int) }.toMutableStateMap() }
+        )
+    ) { mutableStateMapOf<String, Int>() }
+    val savedMaterials = rememberSaveable(saver = stringListSaver) { mutableStateListOf<String>() }
 
     LaunchedEffect(Unit) {
-        delay(2500)
-        page = "Welcome"
+        if (page == "Splash") {
+            delay(2500)
+            page = "Welcome"
+        }
     }
 
     when (page) {
@@ -240,7 +263,7 @@ fun YTDSApp() {
                     if (target == "Downloads") selectedTab = "Downloads"
                     page = target
                 },
-                onProfileName = studentName,
+                onProfileName = studentName ?: defaultStudentName,
                 onProfileEmail = studentEmail,
                 savedMaterials = savedMaterials,
                 onOpenCategory = {
@@ -265,7 +288,7 @@ fun YTDSApp() {
         }
 
         "Detail" -> CategoryDetailScreen(
-            title = selectedCategory,
+            categoryId = selectedCategory,
             onOpenFeature = { feature ->
                 selectedFeature = feature
                 page = "CategoryFeature"
@@ -286,19 +309,19 @@ fun YTDSApp() {
         )
 
         "PersonalDetails" -> PersonalDetailsScreen(
-            name = studentName, email = studentEmail, mobile = studentMobile,
+            name = studentName ?: defaultStudentName, email = studentEmail, mobile = studentMobile,
             district = studentDistrict, state = studentState,
             onBack = { page = "Profile" },
             onEdit = { page = "EditProfile" }
         )
 
         "EditProfile" -> EditProfileScreen(
-            initialName = studentName, initialEmail = studentEmail,
+            initialName = studentName ?: defaultStudentName, initialEmail = studentEmail,
             initialMobile = studentMobile, initialDistrict = studentDistrict,
             initialState = studentState,
             onBack = { page = "Profile" },
             onSave = { name, email, mobile, district, stateValue ->
-                studentName = name
+                studentName = if (studentName == null && name == defaultStudentName) null else name
                 studentEmail = email
                 studentMobile = mobile
                 studentDistrict = district
@@ -308,9 +331,9 @@ fun YTDSApp() {
         )
 
         "HelpSupport" -> HelpSupportScreen(onBack = { page = "Profile" })
-        "PrivacyPolicy" -> LegalInfoScreen(title = "Privacy Policy", onBack = { page = "Profile" })
-        "TermsConditions" -> LegalInfoScreen(title = "Terms & Conditions", onBack = { page = "Profile" })
-        "AboutApp" -> LegalInfoScreen(title = "About YTDS EDU TECH", onBack = { page = "Settings" })
+        "PrivacyPolicy" -> LegalInfoScreen(title = R.string.profile_privacy_policy, onBack = { page = "Profile" })
+        "TermsConditions" -> LegalInfoScreen(title = R.string.profile_terms_conditions, onBack = { page = "Profile" })
+        "AboutApp" -> LegalInfoScreen(title = R.string.settings_about, onBack = { page = "Settings" })
 
         "DisableAccount" -> DisableAccountScreen(
             onBack = { page = "Profile" },
@@ -356,14 +379,14 @@ fun SplashScreen() {
             Spacer(Modifier.height(25.dp))
 
             Text(
-                "YTDS EDU TECH",
+                stringResource(R.string.app_name),
                 color = White,
                 fontSize = 28.sp,
                 fontWeight = FontWeight.ExtraBold
             )
 
             Text(
-                "YOUR FUTURE, OUR MISSION",
+                stringResource(R.string.app_mission),
                 color = Color(0xFFB8CEFF),
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Bold
@@ -380,7 +403,7 @@ fun SplashScreen() {
             Spacer(Modifier.height(15.dp))
 
             Text(
-                "Loading your learning experience...",
+                stringResource(R.string.splash_loading),
                 color = White.copy(alpha = 0.8f),
                 fontSize = 12.sp
             )
@@ -412,14 +435,14 @@ fun WelcomeScreen(
             Spacer(Modifier.height(24.dp))
 
             Text(
-                "YTDS EDU TECH",
+                stringResource(R.string.app_name),
                 color = White,
                 fontSize = 30.sp,
                 fontWeight = FontWeight.ExtraBold
             )
 
             Text(
-                "YOUR FUTURE, OUR MISSION",
+                stringResource(R.string.app_mission),
                 color = Cyan,
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Bold
@@ -428,21 +451,21 @@ fun WelcomeScreen(
             Spacer(Modifier.height(35.dp))
 
             Text(
-                "Learn Without Limits.",
+                stringResource(R.string.welcome_headline),
                 color = White,
                 fontSize = 25.sp,
                 fontWeight = FontWeight.Bold
             )
 
             Text(
-                "Learn • Practice • Achieve",
+                stringResource(R.string.learning_tagline),
                 color = Color(0xFFB8CEFF),
                 fontSize = 15.sp
             )
 
             Spacer(Modifier.height(55.dp))
 
-            PremiumButton("LOGIN", onLogin)
+            PremiumButton(stringResource(R.string.auth_login), onLogin)
 
             Spacer(Modifier.height(15.dp))
 
@@ -461,7 +484,7 @@ fun WelcomeScreen(
                 )
             ) {
                 Text(
-                    "CREATE ACCOUNT",
+                    stringResource(R.string.auth_create_account),
                     fontWeight = FontWeight.Bold
                 )
             }
@@ -469,7 +492,7 @@ fun WelcomeScreen(
             Spacer(Modifier.height(45.dp))
 
             Text(
-                "POWERED BY YTDS EDU TECH",
+                stringResource(R.string.welcome_powered_by),
                 color = Color(0xFFB8CEFF),
                 fontSize = 11.sp
             )
@@ -605,7 +628,7 @@ fun LoginScreen(
         ) {
 
             TextButton(onClick = onBack) {
-                Text("← Back", color = Cyan)
+                Text(stringResource(R.string.settings_back), color = Cyan)
             }
 
             AppLogo()
@@ -613,27 +636,27 @@ fun LoginScreen(
             Spacer(Modifier.height(14.dp))
 
             Text(
-                "YTDS EDU TECH",
+                stringResource(R.string.app_name),
                 color = White,
                 fontSize = 27.sp,
                 fontWeight = FontWeight.ExtraBold
             )
 
-            Text("Your Learning Partner", color = SoftBlue)
+            Text(stringResource(R.string.auth_partner), color = SoftBlue)
 
             Spacer(Modifier.height(28.dp))
 
             PremiumAuthCard {
 
                 Text(
-                    "Welcome Back!",
+                    stringResource(R.string.login_welcome),
                     color = Navy,
                     fontSize = 25.sp,
                     fontWeight = FontWeight.Bold
                 )
 
                 Text(
-                    "Login to continue learning",
+                    stringResource(R.string.login_subtitle),
                     color = Muted,
                     fontSize = 13.sp
                 )
@@ -643,7 +666,7 @@ fun LoginScreen(
                 PremiumField(
                     email,
                     { email = it },
-                    "Email or Mobile Number"
+                    stringResource(R.string.login_identifier)
                 )
 
                 Spacer(Modifier.height(13.dp))
@@ -651,7 +674,7 @@ fun LoginScreen(
                 PremiumField(
                     password,
                     { password = it },
-                    "Password",
+                    stringResource(R.string.auth_password),
                     true
                 )
 
@@ -659,11 +682,11 @@ fun LoginScreen(
                     onClick = onForgot,
                     modifier = Modifier.align(Alignment.End)
                 ) {
-                    Text("Forgot Password?", color = RoyalBlue)
+                    Text(stringResource(R.string.auth_forgot_password), color = RoyalBlue)
                 }
 
                 PremiumButton(
-                    "LOGIN",
+                    stringResource(R.string.auth_login),
                     onLogin,
                     email.isNotBlank() && password.isNotBlank()
                 )
@@ -673,7 +696,7 @@ fun LoginScreen(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(
-                        "Don't have an account? Register",
+                        stringResource(R.string.login_register_prompt),
                         color = RoyalBlue
                     )
                 }
@@ -682,7 +705,7 @@ fun LoginScreen(
             Spacer(Modifier.height(20.dp))
 
             Text(
-                "Learn • Practice • Achieve",
+                stringResource(R.string.learning_tagline),
                 color = SoftBlue
             )
         }
@@ -710,7 +733,7 @@ fun RegisterScreen(
 
     var otpSent by remember { mutableStateOf(false) }
     var otpVerified by remember { mutableStateOf(false) }
-    var message by remember { mutableStateOf("") }
+    var message by remember { mutableStateOf<Int?>(null) }
 
     LoginRegisterBackground {
 
@@ -726,7 +749,7 @@ fun RegisterScreen(
                 onClick = onBack,
                 modifier = Modifier.align(Alignment.Start)
             ) {
-                Text("← Back", color = Cyan)
+                Text(stringResource(R.string.settings_back), color = Cyan)
             }
 
             AppLogo(70.dp)
@@ -734,14 +757,14 @@ fun RegisterScreen(
             Spacer(Modifier.height(12.dp))
 
             Text(
-                "Create Account",
+                stringResource(R.string.welcome_create_account),
                 fontSize = 27.sp,
                 color = White,
                 fontWeight = FontWeight.Bold
             )
 
             Text(
-                "Join our learning community",
+                stringResource(R.string.register_subtitle),
                 color = SoftBlue
             )
 
@@ -750,52 +773,52 @@ fun RegisterScreen(
             PremiumAuthCard {
 
                 Text(
-                    "Personal Details",
+                    stringResource(R.string.profile_personal_details),
                     color = Navy,
                     fontSize = 22.sp,
                     fontWeight = FontWeight.Bold
                 )
 
                 Text(
-                    "Fill in your information",
+                    stringResource(R.string.register_details_hint),
                     color = Muted,
                     fontSize = 13.sp
                 )
 
                 Spacer(Modifier.height(17.dp))
 
-                PremiumField(name, { name = it }, "Full Name")
+                PremiumField(name, { name = it }, stringResource(R.string.field_full_name))
 
                 Spacer(Modifier.height(11.dp))
 
                 PremiumField(mobile, {
                     mobile = it.filter { c -> c.isDigit() }.take(10)
-                }, "Mobile Number")
+                }, stringResource(R.string.field_mobile))
 
                 Spacer(Modifier.height(11.dp))
 
-                PremiumField(email, { email = it }, "Email Address")
+                PremiumField(email, { email = it }, stringResource(R.string.field_email))
 
                 Spacer(Modifier.height(11.dp))
 
-                PremiumField(district, { district = it }, "District")
+                PremiumField(district, { district = it }, stringResource(R.string.field_district))
 
                 Spacer(Modifier.height(11.dp))
 
-                PremiumField(state, { state = it }, "State")
+                PremiumField(state, { state = it }, stringResource(R.string.field_state))
 
                 Spacer(Modifier.height(11.dp))
 
-                PremiumField(password, { password = it }, "Password", true)
+                PremiumField(password, { password = it }, stringResource(R.string.auth_password), true)
 
                 Spacer(Modifier.height(11.dp))
 
-                PremiumField(confirm, { confirm = it }, "Confirm Password", true)
+                PremiumField(confirm, { confirm = it }, stringResource(R.string.register_confirm_password), true)
 
                 Spacer(Modifier.height(18.dp))
 
                 Text(
-                    "Mobile Verification",
+                    stringResource(R.string.register_mobile_verification),
                     color = Navy,
                     fontWeight = FontWeight.Bold,
                     fontSize = 17.sp
@@ -806,10 +829,10 @@ fun RegisterScreen(
                 if (!otpSent) {
 
                     PremiumButton(
-                        "SEND OTP",
+                        stringResource(R.string.register_send_otp),
                         {
                             otpSent = true
-                            message = "Demo OTP: Enter any 6 digits to verify"
+                            message = R.string.register_demo_otp
                         },
                         mobile.length == 10
                     )
@@ -819,29 +842,31 @@ fun RegisterScreen(
                     PremiumField(
                         otp,
                         { otp = it.filter { c -> c.isDigit() }.take(6) },
-                        "Enter 6 Digit OTP"
+                        stringResource(R.string.register_otp_hint)
                     )
 
                     Spacer(Modifier.height(10.dp))
 
                     PremiumButton(
-                        if (otpVerified) "OTP VERIFIED ✓" else "VERIFY OTP",
+                        stringResource(
+                            if (otpVerified) R.string.register_otp_verified else R.string.register_verify_otp
+                        ),
                         {
                             if (otp.length == 6) {
                                 otpVerified = true
-                                message = "Mobile verification successful (Demo)"
+                                message = R.string.register_mobile_verified
                             } else {
-                                message = "Enter 6 digit OTP"
+                                message = R.string.register_invalid_otp
                             }
                         },
                         !otpVerified
                     )
                 }
 
-                if (message.isNotEmpty()) {
+                message?.let { messageId ->
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        message,
+                        stringResource(messageId),
                         color = if (otpVerified) Teal else RoyalBlue,
                         fontSize = 12.sp
                     )
@@ -852,7 +877,7 @@ fun RegisterScreen(
                     password != confirm
                 ) {
                     Text(
-                        "Passwords do not match",
+                        stringResource(R.string.register_password_mismatch),
                         color = Color.Red,
                         fontSize = 12.sp
                     )
@@ -861,18 +886,18 @@ fun RegisterScreen(
                 Spacer(Modifier.height(18.dp))
 
                 PremiumButton(
-                    "CREATE ACCOUNT",
+                    stringResource(R.string.auth_create_account),
                     {
-                        message = ""
+                        message = null
 
                         if (!android.util.Patterns.EMAIL_ADDRESS
                                 .matcher(email).matches()
                         ) {
-                            message = "Enter a valid email address"
+                            message = R.string.register_invalid_email
                         } else if (password.length < 6) {
-                            message = "Password must be at least 6 characters"
+                            message = R.string.register_short_password
                         } else if (!otpVerified) {
-                            message = "Please verify your mobile number"
+                            message = R.string.register_verify_mobile
                         } else {
                             onRegister()
                         }
@@ -891,7 +916,7 @@ fun RegisterScreen(
                     onClick = onLogin,
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text("Already registered? Login", color = RoyalBlue)
+                    Text(stringResource(R.string.register_login_prompt), color = RoyalBlue)
                 }
             }
 
@@ -927,14 +952,14 @@ fun ForgotPasswordScreen(onBack: () -> Unit) {
             PremiumAuthCard {
 
                 Text(
-                    "Forgot Password?",
+                    stringResource(R.string.auth_forgot_password),
                     color = Navy,
                     fontSize = 24.sp,
                     fontWeight = FontWeight.Bold
                 )
 
                 Text(
-                    "Enter your registered mobile number",
+                    stringResource(R.string.reset_mobile_hint),
                     color = Muted
                 )
 
@@ -943,20 +968,20 @@ fun ForgotPasswordScreen(onBack: () -> Unit) {
                 PremiumField(
                     mobile,
                     { mobile = it.filter(Char::isDigit).take(10) },
-                    "Mobile Number"
+                    stringResource(R.string.field_mobile)
                 )
 
                 Spacer(Modifier.height(18.dp))
 
                 PremiumButton(
-                    "SEND RESET OTP",
+                    stringResource(R.string.reset_send_otp),
                     { sent = true },
                     mobile.length == 10
                 )
 
                 if (sent) {
                     Text(
-                        "OTP request created (Demo). SMS service is not connected.",
+                        stringResource(R.string.reset_otp_requested),
                         color = Teal,
                         fontSize = 12.sp
                     )
@@ -966,7 +991,7 @@ fun ForgotPasswordScreen(onBack: () -> Unit) {
                     onClick = onBack,
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text("Back to Login", color = RoyalBlue)
+                    Text(stringResource(R.string.reset_back_to_login), color = RoyalBlue)
                 }
             }
         }
@@ -978,112 +1003,113 @@ fun ForgotPasswordScreen(onBack: () -> Unit) {
 // --------------------------------------------------
 
 data class LearningCategory(
-    val name: String,
+    val id: String,
+    @param:StringRes val title: Int,
     val icon: String,
     val color: Color,
-    val description: String
+    @param:StringRes val description: Int
 )
 
 val learningCategories = listOf(
 
     LearningCategory(
-        "Test Pass", "🎫", RoyalBlue,
-        "Practice tests and test pass packages"
+        "Test Pass", R.string.category_test_pass, "🎫", RoyalBlue,
+        R.string.category_test_pass_description
     ),
 
     LearningCategory(
-        "Exam Test", "📝", Purple,
-        "Prepare for competitive examinations"
+        "Exam Test", R.string.category_exam_test, "📝", Purple,
+        R.string.category_exam_test_description
     ),
 
     LearningCategory(
-        "Book Test", "📚", Teal,
-        "Learn through book-based tests"
+        "Book Test", R.string.category_book_test, "📚", Teal,
+        R.string.category_book_test_description
     ),
 
     LearningCategory(
-        "Current Affairs", "🌍", Orange,
-        "Daily national and international updates"
+        "Current Affairs", R.string.category_current_affairs, "🌍", Orange,
+        R.string.category_current_affairs_description
     ),
 
     LearningCategory(
-        "NCERT Test", "📖", Cyan,
-        "NCERT subject-wise practice"
+        "NCERT Test", R.string.category_ncert_test, "📖", Cyan,
+        R.string.category_ncert_test_description
     ),
 
     LearningCategory(
-        "Previous Year Papers", "📄", Pink,
-        "Previous year question papers"
+        "Previous Year Papers", R.string.category_previous_papers, "📄", Pink,
+        R.string.category_previous_papers_description
     ),
 
     LearningCategory(
-        "Paid PDFs", "💎", Purple,
-        "Premium study materials"
+        "Paid PDFs", R.string.category_paid_pdfs, "💎", Purple,
+        R.string.category_paid_pdfs_description
     ),
 
     LearningCategory(
-        "Free PDFs", "📥", Teal,
-        "Free learning resources"
+        "Free PDFs", R.string.category_free_pdfs, "📥", Teal,
+        R.string.category_free_pdfs_description
     ),
 
     LearningCategory(
-        "General Knowledge", "🧠", Orange,
-        "Improve general knowledge"
+        "General Knowledge", R.string.category_general_knowledge, "🧠", Orange,
+        R.string.category_general_knowledge_description
     ),
 
     LearningCategory(
-        "Mathematics", "➗", RoyalBlue,
-        "Mathematics practice and learning"
+        "Mathematics", R.string.category_mathematics, "➗", RoyalBlue,
+        R.string.category_mathematics_description
     ),
 
     LearningCategory(
-        "Science", "🔬", Cyan,
-        "Science topics and practice"
+        "Science", R.string.category_science, "🔬", Cyan,
+        R.string.category_science_description
     ),
 
     LearningCategory(
-        "Reasoning", "🧩", Purple,
-        "Logical reasoning practice"
+        "Reasoning", R.string.category_reasoning, "🧩", Purple,
+        R.string.category_reasoning_description
     ),
 
     LearningCategory(
-        "English", "🔤", Pink,
-        "English grammar and vocabulary"
+        "English", R.string.category_english, "🔤", Pink,
+        R.string.category_english_description
     ),
 
     LearningCategory(
-        "Hindi", "अ", Orange,
-        "Hindi language practice"
+        "Hindi", R.string.category_hindi, "अ", Orange,
+        R.string.category_hindi_description
     ),
 
     LearningCategory(
-        "Computer Knowledge", "💻", Teal,
-        "Computer fundamentals and IT"
+        "Computer Knowledge", R.string.category_computer_knowledge, "💻", Teal,
+        R.string.category_computer_knowledge_description
     ),
 
     LearningCategory(
-        "Mock Test", "🏆", RoyalBlue,
-        "Full-length mock examinations"
+        "Mock Test", R.string.category_mock_test, "🏆", RoyalBlue,
+        R.string.category_mock_test_description
     ),
 
     LearningCategory(
-        "Daily Quiz", "⚡", Orange,
-        "Daily quick quizzes"
+        "Daily Quiz", R.string.category_daily_quiz, "⚡", Orange,
+        R.string.category_daily_quiz_description
     ),
 
     LearningCategory(
-        "Scholarship Test", "🎓", Purple,
-        "Scholarship examination practice"
+        "Scholarship Test", R.string.category_scholarship_test, "🎓", Purple,
+        R.string.category_scholarship_test_description
     ),
 
     LearningCategory(
-        "Job Preparation", "💼", Teal,
-        "Preparation for job examinations"
+        "Job Preparation", R.string.category_job_preparation, "💼", Teal,
+        R.string.category_job_preparation_description
     ),
 
     LearningCategory(
-        "Study Notes", "📒", Pink,
-        "Important study notes"
+        "Study Notes", R.string.category_study_notes, "📒", Pink,
+        R.string.category_study_notes_description
     )
 )
 
@@ -1112,14 +1138,14 @@ fun MainAppScreen(
                 containerColor = Color(0xFF17264E)
             ) {
 
-                val tabs = listOf(
-                    "Home",
-                    "Categories",
-                    "Downloads",
-                    "Profile"
+                val tabs = mapOf(
+                    "Home" to R.string.tab_home,
+                    "Categories" to R.string.tab_categories,
+                    "Downloads" to R.string.tab_downloads,
+                    "Profile" to R.string.profile_tab
                 )
 
-                tabs.forEach { tab ->
+                tabs.forEach { (tab, label) ->
 
                     NavigationBarItem(
                         selected = selectedTab == tab,
@@ -1137,7 +1163,9 @@ fun MainAppScreen(
                             )
                         },
 
-                        label = { Text(tab, fontSize = 10.sp) },
+                        label = {
+                            Text(stringResource(label), fontSize = 10.sp)
+                        },
 
                         colors = NavigationBarItemDefaults.colors(
                             selectedIconColor = White,
@@ -1213,9 +1241,9 @@ fun HomeScreen(
     var banner by remember { mutableIntStateOf(0) }
 
     val bannerTitles = listOf(
-        "Start Your Learning Journey",
-        "Prepare for Your Exams",
-        "Learn • Practice • Achieve"
+        stringResource(R.string.home_banner_start),
+        stringResource(R.string.home_banner_exams),
+        stringResource(R.string.learning_tagline)
     )
 
     // Automatic sliding every 3.5 seconds
@@ -1238,13 +1266,13 @@ fun HomeScreen(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(
-                        "YTDS EDU TECH",
+                        stringResource(R.string.app_name),
                         color = Cyan,
                         fontSize = 14.sp,
                         fontWeight = FontWeight.Bold
                     )
                     Text(
-                        "Hello, Student! 👋",
+                        stringResource(R.string.home_greeting),
                         color = White,
                         fontSize = 24.sp,
                         fontWeight = FontWeight.ExtraBold
@@ -1264,7 +1292,7 @@ fun HomeScreen(
             PremiumField(
                 search,
                 { search = it },
-                "Search tests, books and subjects"
+                stringResource(R.string.home_search)
             )
 
             Spacer(Modifier.height(18.dp))
@@ -1283,7 +1311,7 @@ fun HomeScreen(
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(170.dp)
+                            .heightIn(min = 170.dp)
                             .clip(RoundedCornerShape(22.dp))
                             .background(
                                 Brush.horizontalGradient(
@@ -1299,7 +1327,7 @@ fun HomeScreen(
                     ) {
                         Column {
                             Text(
-                                "SPECIAL LEARNING ZONE",
+                                stringResource(R.string.home_learning_zone),
                                 color = White.copy(alpha = 0.9f),
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold
@@ -1318,7 +1346,7 @@ fun HomeScreen(
                             Spacer(Modifier.height(8.dp))
 
                             Text(
-                                "Learn • Practice • Achieve",
+                                stringResource(R.string.learning_tagline),
                                 color = White,
                                 fontSize = 12.sp
                             )
@@ -1330,7 +1358,7 @@ fun HomeScreen(
                                 }
                             ) {
                                 Text(
-                                    "EXPLORE NOW →",
+                                    stringResource(R.string.home_explore_now),
                                     color = White,
                                     fontWeight = FontWeight.Bold
                                 )
@@ -1360,47 +1388,7 @@ fun HomeScreen(
                 }
             }
 
-            Spacer(Modifier.height(22.dp))
 
-            // SLIDE INDICATORS
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    bannerTitles.indices.forEach { index ->
-                        Box(
-                            Modifier
-                                .width(if (banner == index) 19.dp else 6.dp)
-                                .height(6.dp)
-                                .clip(RoundedCornerShape(50))
-                                .background(
-                                    if (banner == index) Cyan
-                                    else White.copy(alpha = 0.4f)
-                                )
-                        )
-                    }
-                }
-            }
-
-            // SLIDE INDICATORS
-                Spacer(Modifier.height(11.dp))
-
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    bannerTitles.indices.forEach { index ->
-                        Box(
-                            Modifier
-                                .width(if (banner == index) 19.dp else 6.dp)
-                                .height(6.dp)
-                                .clip(RoundedCornerShape(50))
-                                .background(
-                                    if (banner == index) Cyan
-                                    else White.copy(alpha = 0.4f)
-                                )
-                        )
-                    }
-                }
-            }
 
             Spacer(Modifier.height(22.dp))
 
@@ -1411,7 +1399,7 @@ fun HomeScreen(
     // POPULAR CATEGORIES
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(
-            text = "Popular Categories",
+            text = stringResource(R.string.home_popular_categories),
             color = White,
             fontSize = 20.sp,
             fontWeight = FontWeight.Bold,
@@ -1420,14 +1408,15 @@ fun HomeScreen(
 
         TextButton(onClick = onSeeAll) {
             Text(
-                text = "See All",
+                text = stringResource(R.string.home_see_all),
                 color = Cyan
             )
         }
     }
 
     val filteredCategories = learningCategories.filter { category ->
-        category.name.contains(search, ignoreCase = true)
+        stringResource(category.title).contains(search, ignoreCase = true) ||
+            category.id.contains(search, ignoreCase = true)
     }
 
     val displayItems = if (search.isBlank()) {
@@ -1445,7 +1434,7 @@ fun HomeScreen(
                     category,
                     Modifier.weight(1f)
                 ) {
-                    onOpenCategory(category.name)
+                    onOpenCategory(category.id)
                 }
             }
 
@@ -1458,14 +1447,14 @@ fun HomeScreen(
     Spacer(Modifier.height(15.dp))
 
     Text(
-        text = "More Learning. More Success.",
+        text = stringResource(R.string.home_more_learning),
         color = Cyan,
         fontSize = 18.sp,
         fontWeight = FontWeight.Bold
     )
 
     Text(
-        text = "Explore tests, books and study materials in one place.",
+        text = stringResource(R.string.home_discover),
         color = SoftBlue,
         fontSize = 13.sp
     )
@@ -1517,7 +1506,7 @@ fun CategoryCard(
             Spacer(Modifier.height(5.dp))
 
             Text(
-                category.name,
+                stringResource(category.title),
                 color = Color.Black,
                 fontWeight = FontWeight.Bold,
                 fontSize = 13.sp
@@ -1548,14 +1537,14 @@ fun CategoriesScreen(
         ) {
 
             Text(
-                "Explore Categories",
+                stringResource(R.string.categories_title),
                 color = White,
                 fontSize = 25.sp,
                 fontWeight = FontWeight.Bold
             )
 
             Text(
-                "Choose your learning area",
+                stringResource(R.string.categories_subtitle),
                 color = SoftBlue
             )
 
@@ -1571,7 +1560,7 @@ fun CategoriesScreen(
                 items(learningCategories) { category ->
 
                     CategoryCard(category) {
-                        onOpenCategory(category.name)
+                        onOpenCategory(category.id)
                     }
                 }
             }
@@ -1582,15 +1571,43 @@ fun CategoriesScreen(
 // CATEGORY DETAIL
 // --------------------------------------------------
 
+// These keys are also used by the existing navigation and saved learning state.
+private val categoryFeatures = mapOf(
+    "Start Learning" to R.string.feature_start_learning,
+    "Practice Test" to R.string.feature_practice_test,
+    "Study Materials" to R.string.feature_study_materials,
+    "Previous Questions" to R.string.feature_previous_questions,
+    "My Progress" to R.string.feature_progress
+)
+
+private val sampleLessons = mapOf(
+    "Introduction and basics" to R.string.lesson_intro,
+    "Important concepts" to R.string.lesson_concepts,
+    "Key facts and definitions" to R.string.lesson_facts,
+    "Revision and practice" to R.string.lesson_revision
+)
+
+private val sampleMaterials = mapOf(
+    "Quick Revision Notes" to R.string.material_revision,
+    "Important Concepts Sheet" to R.string.material_concepts,
+    "Practice Worksheet" to R.string.material_worksheet
+)
+
+@Composable
+private fun localizedCategoryTitle(categoryId: String): String {
+    val category = learningCategories.find { it.id == categoryId }
+    return category?.let { stringResource(it.title) } ?: categoryId
+}
+
 @Composable
 fun CategoryDetailScreen(
-    title: String,
+    categoryId: String,
     onOpenFeature: (String) -> Unit,
     onBack: () -> Unit
 ) {
 
     val category = learningCategories.find {
-        it.name == title
+        it.id == categoryId
     }
 
     AppBackground {
@@ -1603,7 +1620,7 @@ fun CategoryDetailScreen(
         ) {
 
             TextButton(onClick = onBack) {
-                Text("← Back to Categories", color = Cyan)
+                Text(stringResource(R.string.categories_back), color = Cyan)
             }
 
             Spacer(Modifier.height(20.dp))
@@ -1614,25 +1631,25 @@ fun CategoryDetailScreen(
             )
 
             Text(
-                title,
+                localizedCategoryTitle(categoryId),
                 color = White,
                 fontSize = 28.sp,
                 fontWeight = FontWeight.Bold
             )
 
             Text(
-                category?.description ?: "Explore learning materials",
+                stringResource(category?.description ?: R.string.category_default_description),
                 color = SoftBlue
             )
 
             Spacer(Modifier.height(25.dp))
 
-            listOf("Start Learning", "Practice Test", "Study Materials", "Previous Questions", "My Progress").forEach { option ->
-                DetailOption(option) { onOpenFeature(option) }
+            categoryFeatures.forEach { (featureId, title) ->
+                DetailOption(stringResource(title)) { onOpenFeature(featureId) }
             }
 
             Spacer(Modifier.height(20.dp))
-            Text("Sample learning content is available locally. Admin-managed content will be connected in a later phase.", color = Cyan, fontSize = 12.sp)
+            Text(stringResource(R.string.category_demo_notice), color = Cyan, fontSize = 12.sp)
         }
     }
 }
@@ -1695,14 +1712,14 @@ fun DownloadsScreen(savedMaterials: List<String>) {
         ) {
 
             Text(
-                "My Downloads",
+                stringResource(R.string.profile_downloads),
                 color = Color(0xFF07133D),
                 fontSize = 26.sp,
                 fontWeight = FontWeight.Bold
             )
 
             Text(
-                "Your saved study materials",
+                stringResource(R.string.downloads_subtitle),
                 color = Color(0xFF173B24),
                 fontSize = 14.sp
             )
@@ -1712,7 +1729,7 @@ fun DownloadsScreen(savedMaterials: List<String>) {
             if (savedMaterials.isEmpty()) {
 
                 Text(
-                    "No materials saved yet. Open any category → Study Materials to save a sample item.",
+                    stringResource(R.string.downloads_empty),
                     color = Color(0xFF063B20),
                     fontSize = 13.sp
                 )
@@ -1722,14 +1739,18 @@ fun DownloadsScreen(savedMaterials: List<String>) {
                 savedMaterials.forEach { item ->
 
                     val parts = item.split("|", limit = 2)
+                    val categoryId = parts.first()
+                    val materialId = parts.getOrNull(1) ?: item
+                    val materialTitle = sampleMaterials[materialId]
+                        ?.let { stringResource(it) } ?: materialId
 
                     DetailOption(
-                        "📘 ${parts.getOrNull(1) ?: item} • ${parts.first()}"
+                        stringResource(R.string.downloads_item, materialTitle, localizedCategoryTitle(categoryId))
                     ) { }
                 }
 
                 Text(
-                    "Saved items are demo entries, not downloaded PDF files. Real offline files will be connected later.",
+                    stringResource(R.string.downloads_demo_notice),
                     color = Color(0xFF173B24),
                     fontSize = 12.sp
                 )
@@ -1769,7 +1790,7 @@ fun ProfileScreen(
         ) {
 
             Text(
-                "My Profile",
+                stringResource(R.string.profile_title),
                 color = White,
                 fontSize = 27.sp,
                 fontWeight = FontWeight.Bold
@@ -1828,31 +1849,31 @@ fun ProfileScreen(
 
             Spacer(Modifier.height(22.dp))
 
-            ProfileMenuItem("Personal Details", "👤") {
+            ProfileMenuItem(stringResource(R.string.profile_personal_details), "👤") {
                 onOpenProfilePage("PersonalDetails")
             }
 
-            ProfileMenuItem("Edit Profile", "✏️") {
+            ProfileMenuItem(stringResource(R.string.profile_edit), "✏️") {
                 onOpenProfilePage("EditProfile")
             }
 
-            ProfileMenuItem("Settings", "⚙️", onSettings)
+            ProfileMenuItem(stringResource(R.string.profile_settings), "⚙️", onSettings)
 
-            ProfileMenuItem("Notifications", "🔔", onNotifications)
+            ProfileMenuItem(stringResource(R.string.profile_notifications), "🔔", onNotifications)
 
-            ProfileMenuItem("My Downloads", "⬇️") {
+            ProfileMenuItem(stringResource(R.string.profile_downloads), "⬇️") {
                 onOpenProfilePage("Downloads")
             }
 
-            ProfileMenuItem("Help & Support", "💬") {
+            ProfileMenuItem(stringResource(R.string.profile_help_support), "💬") {
                 onOpenProfilePage("HelpSupport")
             }
 
-            ProfileMenuItem("Privacy Policy", "🔒") {
+            ProfileMenuItem(stringResource(R.string.profile_privacy_policy), "🔒") {
                 onOpenProfilePage("PrivacyPolicy")
             }
 
-            ProfileMenuItem("Terms & Conditions", "📄") {
+            ProfileMenuItem(stringResource(R.string.profile_terms_conditions), "📄") {
                 onOpenProfilePage("TermsConditions")
             }
 
@@ -1860,7 +1881,7 @@ fun ProfileScreen(
 
             // Logout button - same as before
             PremiumButton(
-                "LOGOUT",
+                stringResource(R.string.profile_logout),
                 onLogout
             )
 
@@ -1879,7 +1900,7 @@ fun ProfileScreen(
                 )
             ) {
                 Text(
-                    "DISABLE ACCOUNT",
+                    stringResource(R.string.profile_disable_account),
                     fontWeight = FontWeight.Medium
                 )
             }
@@ -1946,9 +1967,11 @@ fun SettingsScreen(
     onLogout: () -> Unit
 ) {
 
-    var darkMode by remember { mutableStateOf(true) }
-    var notifications by remember { mutableStateOf(true) }
-    var selectedLanguage by remember { mutableStateOf("English") }
+    var darkMode by rememberSaveable { mutableStateOf(true) }
+    var notifications by rememberSaveable { mutableStateOf(true) }
+    val locales = AppCompatDelegate.getApplicationLocales()
+    val language = locales[0]?.language ?: ConfigurationCompat.getLocales(LocalConfiguration.current)[0]?.language
+    val selectedLanguage = if (language == "hi") "hi" else "en"
 
     AppBackground {
 
@@ -1960,34 +1983,34 @@ fun SettingsScreen(
         ) {
 
             TextButton(onClick = onBack) {
-                Text("← Back", color = Cyan)
+                Text(stringResource(R.string.settings_back), color = Cyan)
             }
 
             Text(
-                "Settings ⚙️",
+                stringResource(R.string.settings_title),
                 color = White,
                 fontSize = 27.sp,
                 fontWeight = FontWeight.Bold
             )
 
             Text(
-                "Manage your app preferences",
+                stringResource(R.string.settings_description),
                 color = SoftBlue
             )
 
             Spacer(Modifier.height(25.dp))
 
             SettingRow(
-                "Dark Mode",
-                "Change app appearance",
+                stringResource(R.string.settings_dark_mode),
+                stringResource(R.string.settings_dark_mode_description),
                 darkMode
             ) {
                 darkMode = it
             }
 
             SettingRow(
-                "Notifications",
-                "Receive app notifications",
+                stringResource(R.string.profile_notifications),
+                stringResource(R.string.settings_notifications_description),
                 notifications
             ) {
                 notifications = it
@@ -1996,57 +2019,54 @@ fun SettingsScreen(
             Spacer(Modifier.height(22.dp))
 
             Text(
-                "Language",
+                stringResource(R.string.settings_language),
                 color = White,
                 fontSize = 18.sp,
                 fontWeight = FontWeight.Bold
             )
 
-            Row(
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-
-                RadioButton(
-                    selected = selectedLanguage == "English",
-                    onClick = {
-                        selectedLanguage = "English"
-                    },
-                    colors = RadioButtonDefaults.colors(
-                        selectedColor = Cyan,
-                        unselectedColor = White
-                    )
-                )
-
-                Text("English", color = White)
-
-                Spacer(Modifier.width(20.dp))
-
-                RadioButton(
-                    selected = selectedLanguage == "Hindi",
-                    onClick = {
-                        selectedLanguage = "Hindi"
-                    },
-                    colors = RadioButtonDefaults.colors(
-                        selectedColor = Cyan,
-                        unselectedColor = White
-                    )
-                )
-
-                Text("Hindi", color = White)
+            Row(Modifier.selectableGroup()) {
+                LanguageOption("en", R.string.settings_language_english, selectedLanguage)
+                Spacer(Modifier.width(12.dp))
+                LanguageOption("hi", R.string.settings_language_hindi, selectedLanguage)
             }
 
             Spacer(Modifier.height(20.dp))
 
-            ProfileMenuItem("Privacy Policy", "🔒") { onOpenPage("PrivacyPolicy") }
+            ProfileMenuItem(stringResource(R.string.profile_privacy_policy), "🔒") { onOpenPage("PrivacyPolicy") }
 
-            ProfileMenuItem("Terms & Conditions", "📄") { onOpenPage("TermsConditions") }
+            ProfileMenuItem(stringResource(R.string.profile_terms_conditions), "📄") { onOpenPage("TermsConditions") }
 
-            ProfileMenuItem("About YTDS EDU TECH", "ℹ️") { onOpenPage("AboutApp") }
+            ProfileMenuItem(stringResource(R.string.settings_about), "ℹ️") { onOpenPage("AboutApp") }
 
             Spacer(Modifier.height(25.dp))
 
-            PremiumButton("LOGOUT", onLogout)
+            PremiumButton(stringResource(R.string.profile_logout), onLogout)
         }
+    }
+}
+
+@Composable
+private fun LanguageOption(language: String, label: Int, selectedLanguage: String) {
+    val selected = language == selectedLanguage
+    Row(
+        modifier = Modifier
+            .selectable(selected = selected, role = Role.RadioButton, onClick = {
+                if (AppCompatDelegate.getApplicationLocales()[0]?.language != language) {
+                    AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(language))
+                }
+            })
+            .heightIn(min = 48.dp)
+            .padding(horizontal = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        RadioButton(
+            selected = selected,
+            onClick = null,
+            colors = RadioButtonDefaults.colors(selectedColor = Cyan, unselectedColor = White)
+        )
+        Spacer(Modifier.width(8.dp))
+        Text(stringResource(label), color = White)
     }
 }
 
@@ -2112,11 +2132,11 @@ fun NotificationsScreen(onBack: () -> Unit) {
         ) {
 
             TextButton(onClick = onBack) {
-                Text("← Back", color = Cyan)
+                Text(stringResource(R.string.settings_back), color = Cyan)
             }
 
             Text(
-                "Notifications 🔔",
+                stringResource(R.string.notifications_title),
                 color = White,
                 fontSize = 27.sp,
                 fontWeight = FontWeight.Bold
@@ -2124,16 +2144,16 @@ fun NotificationsScreen(onBack: () -> Unit) {
 
             Spacer(Modifier.height(20.dp))
 
-            DetailOption("Welcome to YTDS EDU TECH") {}
+            DetailOption(stringResource(R.string.notifications_welcome)) {}
 
-            DetailOption("New tests will appear here") {}
+            DetailOption(stringResource(R.string.notifications_tests)) {}
 
-            DetailOption("Study material updates will appear here") {}
+            DetailOption(stringResource(R.string.notifications_materials)) {}
 
             Spacer(Modifier.height(20.dp))
 
             Text(
-                "You are all caught up!",
+                stringResource(R.string.notifications_caught_up),
                 color = Cyan
             )
         }
@@ -2163,7 +2183,7 @@ fun DisableAccountScreen(
         ) {
 
             Text(
-                "Disable Account",
+                stringResource(R.string.disable_account_title),
                 color = White,
                 fontSize = 26.sp,
                 fontWeight = FontWeight.Bold
@@ -2172,19 +2192,19 @@ fun DisableAccountScreen(
             Spacer(Modifier.height(15.dp))
 
             Text(
-                "Are you sure you want to disable your account?",
+                stringResource(R.string.disable_account_question),
                 color = SoftBlue
             )
 
             Spacer(Modifier.height(25.dp))
 
             PremiumButton(
-                "CONTINUE",
+                stringResource(R.string.disable_account_continue),
                 { showDialog = true }
             )
 
             TextButton(onClick = onBack) {
-                Text("Cancel", color = Cyan)
+                Text(stringResource(R.string.action_cancel), color = Cyan)
             }
         }
     }
@@ -2197,12 +2217,12 @@ fun DisableAccountScreen(
             },
 
             title = {
-                Text("Confirm Account Disable")
+                Text(stringResource(R.string.disable_account_confirm))
             },
 
             text = {
                 Text(
-                    "This demo will return to the Welcome Screen. Actual account disabling requires backend support."
+                    stringResource(R.string.disable_account_demo_notice)
                 )
             },
 
@@ -2213,7 +2233,7 @@ fun DisableAccountScreen(
                         onConfirm()
                     }
                 ) {
-                    Text("Continue")
+                    Text(stringResource(R.string.action_continue))
                 }
             },
 
@@ -2223,7 +2243,7 @@ fun DisableAccountScreen(
                         showDialog = false
                     }
                 ) {
-                    Text("Cancel")
+                    Text(stringResource(R.string.action_cancel))
                 }
             }
         )
@@ -2238,7 +2258,7 @@ fun DisableAccountScreen(
 fun InfoLine(label: String, value: String) {
     Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
         Text(label, color = SoftBlue, fontSize = 12.sp)
-        Text(value.ifBlank { "Not provided" }, color = White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+        Text(value.ifBlank { stringResource(R.string.profile_value_missing) }, color = White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
     }
 }
 
@@ -2246,18 +2266,21 @@ fun InfoLine(label: String, value: String) {
 fun PersonalDetailsScreen(name: String, email: String, mobile: String, district: String, state: String, onBack: () -> Unit, onEdit: () -> Unit) {
     AppBackground {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp)) {
-            TextButton(onClick = onBack) { Text("← Back", color = Cyan) }
-            Text("Personal Details", color = White, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+            TextButton(onClick = onBack) { Text(stringResource(R.string.settings_back), color = Cyan) }
+            Text(stringResource(R.string.profile_personal_details), color = White, fontSize = 26.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(18.dp))
             Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF25477F)), shape = RoundedCornerShape(18.dp)) {
                 Column(Modifier.padding(18.dp)) {
-                    InfoLine("Full Name", name); InfoLine("Email Address", email)
-                    InfoLine("Mobile Number", mobile); InfoLine("District", district); InfoLine("State", state)
+                    InfoLine(stringResource(R.string.field_full_name), name)
+                    InfoLine(stringResource(R.string.field_email), email)
+                    InfoLine(stringResource(R.string.field_mobile), mobile)
+                    InfoLine(stringResource(R.string.field_district), district)
+                    InfoLine(stringResource(R.string.field_state), state)
                 }
             }
             Spacer(Modifier.height(18.dp))
-            PremiumButton("EDIT DETAILS", onEdit)
-            Text("Profile details are stored locally in this demo version.", color = Cyan, fontSize = 12.sp)
+            PremiumButton(stringResource(R.string.profile_edit_details), onEdit)
+            Text(stringResource(R.string.profile_local_notice), color = Cyan, fontSize = 12.sp)
         }
     }
 }
@@ -2269,21 +2292,23 @@ fun EditProfileScreen(initialName: String, initialEmail: String, initialMobile: 
     var mobile by remember { mutableStateOf(initialMobile) }
     var district by remember { mutableStateOf(initialDistrict) }
     var stateValue by remember { mutableStateOf(initialState) }
-    var message by remember { mutableStateOf("") }
+    var invalidDetails by remember { mutableStateOf(false) }
     AppBackground {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp)) {
-            TextButton(onClick = onBack) { Text("← Back", color = Cyan) }
-            Text("Edit Profile", color = White, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+            TextButton(onClick = onBack) { Text(stringResource(R.string.settings_back), color = Cyan) }
+            Text(stringResource(R.string.profile_edit), color = White, fontSize = 26.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(18.dp))
             PremiumAuthCard {
-                PremiumField(name, { name = it }, "Full Name"); Spacer(Modifier.height(10.dp))
-                PremiumField(email, { email = it }, "Email Address"); Spacer(Modifier.height(10.dp))
-                PremiumField(mobile, { mobile = it.filter(Char::isDigit).take(10) }, "Mobile Number"); Spacer(Modifier.height(10.dp))
-                PremiumField(district, { district = it }, "District"); Spacer(Modifier.height(10.dp))
-                PremiumField(stateValue, { stateValue = it }, "State"); Spacer(Modifier.height(15.dp))
-                if (message.isNotBlank()) Text(message, color = Color.Red, fontSize = 12.sp)
-                PremiumButton("SAVE CHANGES", {
-                    if (name.isBlank() || email.isBlank() || !android.util.Patterns.EMAIL_ADDRESS.matcher(email).matches()) message = "Enter a name and valid email address"
+                PremiumField(name, { name = it }, stringResource(R.string.field_full_name)); Spacer(Modifier.height(10.dp))
+                PremiumField(email, { email = it }, stringResource(R.string.field_email)); Spacer(Modifier.height(10.dp))
+                PremiumField(mobile, { mobile = it.filter(Char::isDigit).take(10) }, stringResource(R.string.field_mobile)); Spacer(Modifier.height(10.dp))
+                PremiumField(district, { district = it }, stringResource(R.string.field_district)); Spacer(Modifier.height(10.dp))
+                PremiumField(stateValue, { stateValue = it }, stringResource(R.string.field_state)); Spacer(Modifier.height(15.dp))
+                if (invalidDetails) {
+                    Text(stringResource(R.string.profile_invalid_name_email), color = Color.Red, fontSize = 12.sp)
+                }
+                PremiumButton(stringResource(R.string.profile_save_changes), {
+                    if (name.isBlank() || email.isBlank() || !android.util.Patterns.EMAIL_ADDRESS.matcher(email).matches()) invalidDetails = true
                     else onSave(name.trim(), email.trim(), mobile.trim(), district.trim(), stateValue.trim())
                 })
             }
@@ -2298,42 +2323,63 @@ fun HelpSupportScreen(onBack: () -> Unit) {
     var sent by remember { mutableStateOf(false) }
     AppBackground {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp)) {
-            TextButton(onClick = onBack) { Text("← Back", color = Cyan) }
-            Text("Help & Support", color = White, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+            TextButton(onClick = onBack) { Text(stringResource(R.string.settings_back), color = Cyan) }
+            Text(stringResource(R.string.profile_help_support), color = White, fontSize = 26.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(15.dp))
-            Text("Frequently Asked Questions", color = Cyan, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-            listOf("How do I start learning?" to "Open any category and select Start Learning.", "How do I attempt a test?" to "Open a category and select Practice Test.", "Where are saved materials?" to "Open My Downloads from your profile.", "Will my progress sync?" to "Progress is stored only in the current app session until backend sync is added.").forEach { (q, a) ->
-                Card(Modifier.fillMaxWidth().padding(vertical = 5.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFF25477F))) {
-                    Column(Modifier.padding(14.dp)) { Text(q, color = White, fontWeight = FontWeight.Bold); Text(a, color = SoftBlue, fontSize = 13.sp) }
+            Text(stringResource(R.string.support_faq), color = Cyan, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            val questionsAndAnswers = listOf(
+                R.string.support_learning_question to R.string.support_learning_answer,
+                R.string.support_test_question to R.string.support_test_answer,
+                R.string.support_download_question to R.string.support_download_answer,
+                R.string.support_sync_question to R.string.support_sync_answer
+            )
+            questionsAndAnswers.forEach { (question, answer) ->
+                Card(
+                    Modifier.fillMaxWidth().padding(vertical = 5.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color(0xFF25477F))
+                ) {
+                    Column(Modifier.padding(14.dp)) {
+                        Text(stringResource(question), color = White, fontWeight = FontWeight.Bold)
+                        Text(stringResource(answer), color = SoftBlue, fontSize = 13.sp)
+                    }
                 }
             }
-            Spacer(Modifier.height(18.dp)); Text("Send a message", color = White, fontWeight = FontWeight.Bold)
-            PremiumField(subject, { subject = it }, "Subject"); Spacer(Modifier.height(10.dp))
-            PremiumField(message, { message = it }, "Your message")
-            Spacer(Modifier.height(12.dp)); PremiumButton("SUBMIT MESSAGE", { sent = subject.isNotBlank() && message.isNotBlank() })
-            if (sent) Text("Your message is recorded for this demo session. Online support submission will be enabled with backend integration.", color = Cyan, fontSize = 12.sp)
+            Spacer(Modifier.height(18.dp)); Text(stringResource(R.string.support_send_message), color = White, fontWeight = FontWeight.Bold)
+            PremiumField(subject, { subject = it }, stringResource(R.string.support_subject)); Spacer(Modifier.height(10.dp))
+            PremiumField(message, { message = it }, stringResource(R.string.support_message))
+            Spacer(Modifier.height(12.dp)); PremiumButton(stringResource(R.string.support_submit), { sent = subject.isNotBlank() && message.isNotBlank() })
+            if (sent) Text(stringResource(R.string.support_demo_notice), color = Cyan, fontSize = 12.sp)
         }
     }
 }
 
 @Composable
-fun LegalInfoScreen(title: String, onBack: () -> Unit) {
+fun LegalInfoScreen(@StringRes title: Int, onBack: () -> Unit) {
     val paragraphs = when (title) {
-        "Privacy Policy" -> listOf("This is a draft privacy notice for the demo app and must be reviewed and replaced with the organisation's approved policy before public release.", "The current demo stores profile edits and learning activity locally in app memory. No online account database or cloud synchronisation is connected in this phase.", "When backend services are added, the app should clearly explain what information is collected, why it is used, how long it is retained, and how users can request access or deletion.")
-        "Terms & Conditions" -> listOf("This is a sample terms document for development review, not final legal advice.", "Use the app for personal learning and exam preparation. Do not misuse the service, attempt unauthorised access, or redistribute materials without permission.", "Learning materials, tests, account services, payments and refunds, if introduced, will be governed by the final terms published by YTDS EDU TECH.", "The final terms should identify the organisation, support contact, applicable law and dispute process before public launch.")
-        else -> listOf("YTDS EDU TECH is a learning app concept designed to bring learning, practice tests, study materials, previous questions and progress tracking together.", "This build uses sample/local content. Admin Panel and backend integration are planned for a later phase.")
+        R.string.profile_privacy_policy -> listOf(
+            R.string.privacy_draft,
+            R.string.privacy_storage,
+            R.string.privacy_future
+        )
+        R.string.profile_terms_conditions -> listOf(
+            R.string.terms_draft,
+            R.string.terms_acceptable_use,
+            R.string.terms_future_services,
+            R.string.terms_final_requirements
+        )
+        else -> listOf(R.string.about_description, R.string.about_demo)
     }
     AppBackground {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp)) {
-            TextButton(onClick = onBack) { Text("← Back", color = Cyan) }
-            Text(title, color = White, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+            TextButton(onClick = onBack) { Text(stringResource(R.string.settings_back), color = Cyan) }
+            Text(stringResource(title), color = White, fontSize = 26.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(18.dp))
             paragraphs.forEach { paragraph ->
                 Card(Modifier.fillMaxWidth().padding(vertical = 6.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFF25477F))) {
-                    Text(paragraph, Modifier.padding(16.dp), color = White, fontSize = 14.sp)
+                    Text(stringResource(paragraph), Modifier.padding(16.dp), color = White, fontSize = 14.sp)
                 }
             }
-            if (title != "About YTDS EDU TECH") Text("DRAFT — obtain legal review and publish the approved policy before release.", color = Orange, fontSize = 12.sp)
+            if (title != R.string.settings_about) Text(stringResource(R.string.legal_draft_notice), color = Orange, fontSize = 12.sp)
         }
     }
 }
@@ -2343,30 +2389,25 @@ fun LegalInfoScreen(title: String, onBack: () -> Unit) {
 // --------------------------------------------------
 @Composable
 fun CategoryFeatureScreen(category: String, feature: String, completedLessons: MutableList<String>, quizScores: MutableMap<String, Int>, savedMaterials: MutableList<String>, onBack: () -> Unit) {
-    val lessons = listOf(
-        "Introduction and basics",
-        "Important concepts",
-        "Key facts and definitions",
-        "Revision and practice"
-    )
+    val categoryTitle = localizedCategoryTitle(category)
     val questions = listOf(
-        "Which is the best way to improve in this subject?" to listOf(
-            "Regular study and practice",
-            "Avoid revision",
-            "Skip tests",
-            "Study only once"
+        stringResource(R.string.quiz_improve_question) to listOf(
+            stringResource(R.string.quiz_regular_study),
+            stringResource(R.string.quiz_avoid_revision),
+            stringResource(R.string.quiz_skip_tests),
+            stringResource(R.string.quiz_study_once)
         ),
-        "What should you do after attempting a test?" to listOf(
-            "Review mistakes",
-            "Ignore the result",
-            "Close the app",
-            "Skip weak topics"
+        stringResource(R.string.quiz_after_test_question) to listOf(
+            stringResource(R.string.quiz_review_mistakes),
+            stringResource(R.string.quiz_ignore_result),
+            stringResource(R.string.quiz_close_app),
+            stringResource(R.string.quiz_skip_topics)
         ),
-        "Which habit supports better learning?" to listOf(
-            "Daily revision",
-            "No planning",
-            "Avoid questions",
-            "Last-minute only"
+        stringResource(R.string.quiz_habit_question) to listOf(
+            stringResource(R.string.quiz_daily_revision),
+            stringResource(R.string.quiz_no_planning),
+            stringResource(R.string.quiz_avoid_questions),
+            stringResource(R.string.quiz_last_minute)
         )
     )
     var selectedAnswers by remember(
@@ -2374,54 +2415,59 @@ fun CategoryFeatureScreen(category: String, feature: String, completedLessons: M
         feature
     ) { mutableStateOf(List(questions.size) { -1 }) }
     var submitted by remember(category, feature) { mutableStateOf(false) }
-    var openedLesson by remember(category, feature) { mutableStateOf("") }
-    var info by remember { mutableStateOf("") }
+    var openedLesson by remember(category, feature) { mutableStateOf<String?>(null) }
+    var lessonCompleted by remember(category, feature) { mutableStateOf(false) }
+    var lastSavedMaterial by remember(category, feature) { mutableStateOf<Int?>(null) }
     AppBackground {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp)) {
-            TextButton(onClick = onBack) { Text("← Back to $category", color = Cyan) }
-            Text(category, color = Cyan, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-            Text(feature, color = White, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+            TextButton(onClick = onBack) { Text(stringResource(R.string.category_back, categoryTitle), color = Cyan) }
+            Text(categoryTitle, color = Cyan, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+            Text(stringResource(categoryFeatures.getValue(feature)), color = White, fontSize = 25.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(14.dp))
             when (feature) {
                 "Start Learning" -> {
-                    Text("Choose a lesson to study", color = SoftBlue)
-                    lessons.forEach { lesson ->
-                        DetailOption(if (completedLessons.contains("$category|$lesson")) "✓ $lesson" else lesson) {
-                            openedLesson = lesson
+                    Text(stringResource(R.string.lesson_choose), color = SoftBlue)
+                    sampleLessons.forEach { (lessonId, label) ->
+                        val lessonTitle = stringResource(label)
+                        val title = if ("$category|$lessonId" in completedLessons) {
+                            stringResource(R.string.lesson_checked, lessonTitle)
+                        } else {
+                            lessonTitle
                         }
+                        DetailOption(title) { openedLesson = lessonId }
                     }
-                    if (openedLesson.isNotBlank()) {
+                    openedLesson?.let { lessonId ->
                         Card(
                             Modifier.fillMaxWidth().padding(top = 10.dp),
                             colors = CardDefaults.cardColors(containerColor = Color(0xFF25477F))
                         ) {
                             Column(Modifier.padding(16.dp)) {
                                 Text(
-                                    openedLesson,
+                                    stringResource(sampleLessons.getValue(lessonId)),
                                     color = White,
                                     fontSize = 18.sp,
                                     fontWeight = FontWeight.Bold
                                 )
                                 Text(
-                                    "Study the key ideas, make short notes, and revise this topic regularly. This is sample lesson text for $category; the Admin Panel will later provide the official chapter content.",
+                                    stringResource(R.string.lesson_demo_body, categoryTitle),
                                     color = SoftBlue
                                 )
                                 Spacer(Modifier.height(12.dp))
                                 PremiumButton(
-                                    "MARK AS COMPLETED",
+                                    stringResource(R.string.lesson_complete),
                                     {
-                                        if (!completedLessons.contains("$category|$openedLesson")) completedLessons.add(
-                                            "$category|$openedLesson"
-                                        ); info = "Lesson marked completed"
+                                        val completionKey = "$category|$lessonId"
+                                        if (completionKey !in completedLessons) completedLessons.add(completionKey)
+                                        lessonCompleted = true
                                     })
                             }
                         }
                     }
-                    if (info.isNotBlank()) Text(info, color = Cyan)
+                    if (lessonCompleted) Text(stringResource(R.string.lesson_completed), color = Cyan)
                 }
 
                 "Practice Test" -> {
-                    Text("Sample practice quiz • ${questions.size} questions", color = SoftBlue)
+                    Text(stringResource(R.string.quiz_summary, questions.size), color = SoftBlue)
                     questions.forEachIndexed { index, q ->
                         Card(
                             Modifier.fillMaxWidth().padding(vertical = 7.dp),
@@ -2429,7 +2475,7 @@ fun CategoryFeatureScreen(category: String, feature: String, completedLessons: M
                         ) {
                             Column(Modifier.padding(14.dp)) {
                                 Text(
-                                    "Q${index + 1}. ${q.first}",
+                                    stringResource(R.string.quiz_question_number, index + 1, q.first),
                                     color = White,
                                     fontWeight = FontWeight.Bold
                                 )
@@ -2453,16 +2499,21 @@ fun CategoryFeatureScreen(category: String, feature: String, completedLessons: M
                             }
                         }
                     }
-                    PremiumButton(if (submitted) "RETRY TEST" else "SUBMIT TEST", {
-                        if (submitted) {
-                            submitted = false; selectedAnswers = List(questions.size) { -1 }
-                        } else {
-                            val score = selectedAnswers.count { it == 0 }; quizScores[category] =
-                                score; submitted = true
-                        }
-                    }, submitted || selectedAnswers.all { it >= 0 })
+                    PremiumButton(
+                        title = stringResource(if (submitted) R.string.quiz_retry else R.string.quiz_submit),
+                        onClick = {
+                            if (submitted) {
+                                submitted = false
+                                selectedAnswers = List(questions.size) { -1 }
+                            } else {
+                                quizScores[category] = selectedAnswers.count { it == 0 }
+                                submitted = true
+                            }
+                        },
+                        enabled = submitted || selectedAnswers.all { it >= 0 }
+                    )
                     if (submitted) Text(
-                        "Your score: ${quizScores[category] ?: 0} / ${questions.size}",
+                        stringResource(R.string.quiz_score, quizScores[category] ?: 0, questions.size),
                         color = Cyan,
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Bold
@@ -2470,30 +2521,28 @@ fun CategoryFeatureScreen(category: String, feature: String, completedLessons: M
                 }
 
                 "Study Materials" -> {
-                    listOf(
-                        "Quick Revision Notes",
-                        "Important Concepts Sheet",
-                        "Practice Worksheet"
-                    ).forEach { material ->
-                        DetailOption("📘 $material") {
-                            if (!savedMaterials.contains("$category|$material")) savedMaterials.add(
-                                "$category|$material"
-                            ); info = "$material saved to My Downloads (demo)"
+                    sampleMaterials.forEach { (materialId, label) ->
+                        DetailOption(stringResource(R.string.material_item, stringResource(label))) {
+                            val savedKey = "$category|$materialId"
+                            if (savedKey !in savedMaterials) savedMaterials.add(savedKey)
+                            lastSavedMaterial = label
                         }
                     }
                     Text(
-                        "Tap a material to save it to My Downloads. These are sample entries; actual PDF files will be added through Admin Panel.",
+                        stringResource(R.string.materials_demo_notice),
                         color = SoftBlue,
                         fontSize = 12.sp
                     )
-                    if (info.isNotBlank()) Text(info, color = Cyan)
+                    lastSavedMaterial?.let { label ->
+                        Text(stringResource(R.string.material_saved, stringResource(label)), color = Cyan)
+                    }
                 }
 
                 "Previous Questions" -> {
                     listOf(
-                        "Which topic should be revised first?" to "Start with fundamentals and frequently tested concepts.",
-                        "How can previous papers help?" to "They help identify question patterns and important topics.",
-                        "What should be done after solving a paper?" to "Check answers and revise every incorrect response."
+                        stringResource(R.string.previous_revision_question) to stringResource(R.string.previous_revision_answer),
+                        stringResource(R.string.previous_papers_question) to stringResource(R.string.previous_papers_answer),
+                        stringResource(R.string.previous_after_paper_question) to stringResource(R.string.previous_after_paper_answer)
                     ).forEachIndexed { i, qa ->
                         Card(
                             Modifier.fillMaxWidth().padding(vertical = 6.dp),
@@ -2501,37 +2550,41 @@ fun CategoryFeatureScreen(category: String, feature: String, completedLessons: M
                         ) {
                             Column(Modifier.padding(15.dp)) {
                                 Text(
-                                    "Q${i + 1}. ${qa.first}",
+                                    stringResource(R.string.quiz_question_number, i + 1, qa.first),
                                     color = White,
                                     fontWeight = FontWeight.Bold
-                                ); Text("Answer: ${qa.second}", color = SoftBlue, fontSize = 13.sp)
+                                ); Text(stringResource(R.string.previous_answer, qa.second), color = SoftBlue, fontSize = 13.sp)
                             }
                         }
                     }
                     Text(
-                        "Sample practice questions, not official previous-year papers.",
+                        stringResource(R.string.previous_questions_demo_notice),
                         color = Orange,
                         fontSize = 12.sp
                     )
                 }
 
                 "My Progress" -> {
-                    val done = lessons.count { completedLessons.contains("$category|$it") }
+                    val done = sampleLessons.keys.count { "$category|$it" in completedLessons }
                     val score = quizScores[category]
                     Text(
-                        "Lessons completed: $done / ${lessons.size}",
+                        stringResource(R.string.progress_lessons, done, sampleLessons.size),
                         color = White,
                         fontSize = 18.sp
                     )
                     LinearProgressIndicator(
-                        progress = done.toFloat() / lessons.size,
+                        progress = { done.toFloat() / sampleLessons.size },
                         modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
                         color = Cyan
                     )
-                    Text("Latest practice test score: ${score?.let { "$it / ${questions.size}" } ?: "Not attempted yet"}",
-                        color = SoftBlue)
+                    val scoreLabel = if (score == null) {
+                        stringResource(R.string.progress_no_score)
+                    } else {
+                        stringResource(R.string.progress_score_fraction, score, questions.size)
+                    }
+                    Text(stringResource(R.string.progress_score, scoreLabel), color = SoftBlue)
                     Text(
-                        "Progress is currently held in app memory for this demo session.",
+                        stringResource(R.string.progress_demo_notice),
                         color = Orange,
                         fontSize = 12.sp
                     )
@@ -2539,7 +2592,7 @@ fun CategoryFeatureScreen(category: String, feature: String, completedLessons: M
             }
             Spacer(Modifier.height(20.dp))
             Text(
-                "Demo content for $category. Real content will be managed from the Admin Panel in a later phase.",
+                stringResource(R.string.category_demo_content, categoryTitle),
                 color = SoftBlue,
                 fontSize = 11.sp
             )

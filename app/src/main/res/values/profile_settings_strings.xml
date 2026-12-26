@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="profile_tab">Profile</string>
+    <string name="profile_title">My Profile</string>
+    <string name="profile_default_name">Student Name</string>
+    <string name="profile_personal_details">Personal Details</string>
+    <string name="profile_edit">Edit Profile</string>
+    <string name="profile_settings">Settings</string>
+    <string name="profile_notifications">Notifications</string>
+    <string name="profile_downloads">My Downloads</string>
+    <string name="profile_help_support">Help &amp; Support</string>
+    <string name="profile_privacy_policy">Privacy Policy</string>
+    <string name="profile_terms_conditions">Terms &amp; Conditions</string>
+    <string name="profile_logout">LOGOUT</string>
+    <string name="profile_disable_account">DISABLE ACCOUNT</string>
+    <string name="settings_back">← Back</string>
+    <string name="settings_title">Settings ⚙️</string>
+    <string name="settings_description">Manage your app preferences</string>
+    <string name="settings_dark_mode">Dark Mode</string>
+    <string name="settings_dark_mode_description">Change app appearance</string>
+    <string name="settings_notifications_description">Receive app notifications</string>
+    <string name="settings_language">Language</string>
+    <string name="settings_language_english">English</string>
+    <string name="settings_language_hindi">हिन्दी</string>
+    <string name="settings_about">About YTDS EDU TECH</string>
+</resources>

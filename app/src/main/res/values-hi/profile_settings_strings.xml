@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="profile_tab">प्रोफ़ाइल</string>
+    <string name="profile_title">मेरी प्रोफ़ाइल</string>
+    <string name="profile_default_name">छात्र का नाम</string>
+    <string name="profile_personal_details">व्यक्तिगत जानकारी</string>
+    <string name="profile_edit">प्रोफ़ाइल संपादित करें</string>
+    <string name="profile_settings">सेटिंग्स</string>
+    <string name="profile_notifications">सूचनाएँ</string>
+    <string name="profile_downloads">मेरे डाउनलोड</string>
+    <string name="profile_help_support">सहायता और समर्थन</string>
+    <string name="profile_privacy_policy">गोपनीयता नीति</string>
+    <string name="profile_terms_conditions">नियम और शर्तें</string>
+    <string name="profile_logout">लॉग आउट</string>
+    <string name="profile_disable_account">खाता निष्क्रिय करें</string>
+    <string name="settings_back">← वापस</string>
+    <string name="settings_title">सेटिंग्स ⚙️</string>
+    <string name="settings_description">ऐप की प्राथमिकताएँ बदलें</string>
+    <string name="settings_dark_mode">डार्क मोड</string>
+    <string name="settings_dark_mode_description">ऐप का रूप बदलें</string>
+    <string name="settings_notifications_description">ऐप की सूचनाएँ पाएं</string>
+    <string name="settings_language">भाषा</string>
+    <string name="settings_language_english">English</string>
+    <string name="settings_language_hindi">हिन्दी</string>
+    <string name="settings_about">YTDS EDU TECH के बारे में</string>
+</resources>
