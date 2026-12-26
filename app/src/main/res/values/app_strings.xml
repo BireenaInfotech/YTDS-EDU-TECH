@@ -93,7 +93,7 @@
     <string name="support_submit">SUBMIT MESSAGE</string>
     <string name="support_demo_notice">Your message is recorded for this demo session. Online support submission will be enabled with backend integration.</string>
     <string name="privacy_draft">This is a draft privacy notice for the demo app and must be reviewed and replaced with the organisation\'s approved policy before public release.</string>
-    <string name="privacy_storage">The current demo stores profile edits and learning activity locally in app memory. No online account database or cloud synchronisation is connected in this phase.</string>
+    <string name="privacy_storage">The current demo saves profile edits on this device and keeps learning activity in app memory. No online account database or cloud synchronisation is connected in this phase.</string>
     <string name="privacy_future">When backend services are added, the app should clearly explain what information is collected, why it is used, how long it is retained, and how users can request access or deletion.</string>
     <string name="terms_draft">This is a sample terms document for development review, not final legal advice.</string>
     <string name="terms_acceptable_use">Use the app for personal learning and exam preparation. Do not misuse the service, attempt unauthorised access, or redistribute materials without permission.</string>
