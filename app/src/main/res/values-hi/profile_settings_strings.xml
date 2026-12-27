@@ -23,4 +23,19 @@
     <string name="settings_language_english">English</string>
     <string name="settings_language_hindi">हिन्दी</string>
     <string name="settings_about">YTDS EDU TECH के बारे में</string>
+    <string name="profile_account">खाता</string>
+    <string name="profile_help_policies">सहायता और नीतियाँ</string>
+    <string name="profile_back">वापस</string>
+    <string name="profile_save">बदलाव सहेजें</string>
+    <string name="profile_device">इस डिवाइस पर सहेजा गया</string>
+    <string name="profile_photo_options">प्रोफ़ाइल फ़ोटो के विकल्प</string>
+    <string name="profile_photo_choose">फ़ोटो चुनें</string>
+    <string name="profile_photo_remove">फ़ोटो हटाएँ</string>
+    <string name="profile_photo_crop">प्रोफ़ाइल फ़ोटो काटें</string>
+    <string name="profile_photo_crop_hint">जगह बदलने के लिए खींचें। ज़ूम के लिए दो उँगलियों या स्लाइडर का इस्तेमाल करें।</string>
+    <string name="profile_photo_zoom">ज़ूम</string>
+    <string name="profile_photo_reset">फ़ोटो की काट रीसेट करें</string>
+    <string name="profile_photo_use">फ़ोटो इस्तेमाल करें</string>
+    <string name="profile_photo_saving">फ़ोटो सहेजी जा रही है…</string>
+    <string name="profile_photo_error">फ़ोटो अपडेट नहीं हो सकी। फिर से कोशिश करें।</string>
 </resources>

@@ -103,7 +103,6 @@ private val DownloadGradient = Brush.linearGradient(
     end = Offset(900f, 1600f)
 )
 
-private val ProfileBackground = Color(0xFFFF4D0A)
 
 // --------------------------------------------------
 // MAIN ACTIVITY
@@ -1782,203 +1781,6 @@ fun DownloadsScreen(savedMaterials: List<String>) {
 }
 
 // --------------------------------------------------
-// PROFILE
-// --------------------------------------------------
-
-
-
-@Composable
-fun ProfileScreen(
-    studentName: String,
-    studentEmail: String,
-    onOpenProfilePage: (String) -> Unit,
-    onSettings: () -> Unit,
-    onNotifications: () -> Unit,
-    onDisable: () -> Unit,
-    onLogout: () -> Unit
-) {
-
-    Box(
-        Modifier
-            .fillMaxSize()
-            .background(ProfileBackground)
-    ) {
-
-        Column(
-            Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(20.dp)
-        ) {
-
-            Text(
-                stringResource(R.string.profile_title),
-                color = White,
-                fontSize = 27.sp,
-                fontWeight = FontWeight.Bold
-            )
-
-            Spacer(Modifier.height(20.dp))
-
-            // Student Profile Banner
-            Column(
-                Modifier
-                    .fillMaxWidth()
-                    .background(
-                        Color(0xFFFFEA00),
-                        RoundedCornerShape(22.dp)
-                    )
-                    .padding(16.dp)
-            ) {
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-
-                    AppLogo(75.dp)
-
-                    Spacer(Modifier.width(18.dp))
-
-                    Box(
-                        Modifier
-                            .width(2.dp)
-                            .height(70.dp)
-                            .background(Color.Black)
-                    )
-
-                    Spacer(Modifier.width(18.dp))
-
-                    Column(
-                        modifier = Modifier.weight(1f)
-                    ) {
-
-                        Text(
-                            studentName,
-                            color = Color.Black,
-                            fontSize = 22.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-
-                        Text(
-                            studentEmail,
-                            color = Color.Black,
-                            fontSize = 14.sp
-                        )
-                    }
-                }
-            }
-
-            Spacer(Modifier.height(22.dp))
-
-            ProfileMenuItem(stringResource(R.string.profile_personal_details), "👤") {
-                onOpenProfilePage("PersonalDetails")
-            }
-
-            ProfileMenuItem(stringResource(R.string.profile_edit), "✏️") {
-                onOpenProfilePage("EditProfile")
-            }
-
-            ProfileMenuItem(stringResource(R.string.profile_settings), "⚙️", onSettings)
-
-            ProfileMenuItem(stringResource(R.string.profile_notifications), "🔔", onNotifications)
-
-            ProfileMenuItem(stringResource(R.string.profile_downloads), "⬇️") {
-                onOpenProfilePage("Downloads")
-            }
-
-            ProfileMenuItem(stringResource(R.string.profile_help_support), "💬") {
-                onOpenProfilePage("HelpSupport")
-            }
-
-            ProfileMenuItem(stringResource(R.string.profile_privacy_policy), "🔒") {
-                onOpenProfilePage("PrivacyPolicy")
-            }
-
-            ProfileMenuItem(stringResource(R.string.profile_terms_conditions), "📄") {
-                onOpenProfilePage("TermsConditions")
-            }
-
-            Spacer(Modifier.height(15.dp))
-
-            // Logout button - same as before
-            PremiumButton(
-                stringResource(R.string.profile_logout),
-                onLogout
-            )
-
-            Spacer(Modifier.height(10.dp))
-
-            // Disable Account - Yellow
-            Button(
-                onClick = onDisable,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(52.dp),
-                shape = RoundedCornerShape(26.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = Color(0xFFFFEA00),
-                    contentColor = Color.Black
-                )
-            ) {
-                Text(
-                    stringResource(R.string.profile_disable_account),
-                    fontWeight = FontWeight.Medium
-                )
-            }
-        }
-    }
-}
-
-
-
-@Composable
-fun ProfileMenuItem(
-    title: String,
-    icon: String,
-    onClick: () -> Unit
-) {
-
-    Card(
-        onClick = onClick,
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 5.dp),
-        shape = RoundedCornerShape(15.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = Color.White
-        )
-    ) {
-
-        Row(
-            Modifier.padding(17.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-
-            Text(
-                icon,
-                fontSize = 21.sp
-            )
-
-            Spacer(Modifier.width(13.dp))
-
-            Text(
-                title,
-                color = Color.Black,
-                fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.weight(1f)
-            )
-
-            Text(
-                "›",
-                color = Color(0xFF168BFF),
-                fontSize = 24.sp
-            )
-        }
-    }
-}
-
-// --------------------------------------------------
 // SETTINGS
 // --------------------------------------------------
 
@@ -2055,11 +1857,17 @@ fun SettingsScreen(
 
             Spacer(Modifier.height(20.dp))
 
-            ProfileMenuItem(stringResource(R.string.profile_privacy_policy), "🔒") { onOpenPage("PrivacyPolicy") }
-
-            ProfileMenuItem(stringResource(R.string.profile_terms_conditions), "📄") { onOpenPage("TermsConditions") }
-
-            ProfileMenuItem(stringResource(R.string.settings_about), "ℹ️") { onOpenPage("AboutApp") }
+            ProfilePanel {
+                ProfileMenuItem(R.string.profile_privacy_policy, R.drawable.ic_profile_shield) {
+                    onOpenPage("PrivacyPolicy")
+                }
+                ProfileMenuItem(R.string.profile_terms_conditions, R.drawable.ic_profile_document) {
+                    onOpenPage("TermsConditions")
+                }
+                ProfileMenuItem(R.string.settings_about, R.drawable.ic_profile_info, last = true) {
+                    onOpenPage("AboutApp")
+                }
+            }
 
             Spacer(Modifier.height(25.dp))
 
@@ -2276,68 +2084,6 @@ fun DisableAccountScreen(
 // --------------------------------------------------
 // PROFILE DETAILS / EDIT / SUPPORT / LEGAL SCREENS
 // --------------------------------------------------
-@Composable
-fun InfoLine(label: String, value: String) {
-    Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
-        Text(label, color = SoftBlue, fontSize = 12.sp)
-        Text(value.ifBlank { stringResource(R.string.profile_value_missing) }, color = White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-    }
-}
-
-@Composable
-fun PersonalDetailsScreen(name: String, email: String, mobile: String, district: String, state: String, onBack: () -> Unit, onEdit: () -> Unit) {
-    AppBackground {
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp)) {
-            TextButton(onClick = onBack) { Text(stringResource(R.string.settings_back), color = Cyan) }
-            Text(stringResource(R.string.profile_personal_details), color = White, fontSize = 26.sp, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.height(18.dp))
-            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF25477F)), shape = RoundedCornerShape(18.dp)) {
-                Column(Modifier.padding(18.dp)) {
-                    InfoLine(stringResource(R.string.field_full_name), name)
-                    InfoLine(stringResource(R.string.field_email), email)
-                    InfoLine(stringResource(R.string.field_mobile), mobile)
-                    InfoLine(stringResource(R.string.field_district), district)
-                    InfoLine(stringResource(R.string.field_state), state)
-                }
-            }
-            Spacer(Modifier.height(18.dp))
-            PremiumButton(stringResource(R.string.profile_edit_details), onEdit)
-            Text(stringResource(R.string.profile_local_notice), color = Cyan, fontSize = 12.sp)
-        }
-    }
-}
-
-@Composable
-fun EditProfileScreen(initialName: String, initialEmail: String, initialMobile: String, initialDistrict: String, initialState: String, onBack: () -> Unit, onSave: (String, String, String, String, String) -> Unit) {
-    var name by remember { mutableStateOf(initialName) }
-    var email by remember { mutableStateOf(initialEmail) }
-    var mobile by remember { mutableStateOf(initialMobile) }
-    var district by remember { mutableStateOf(initialDistrict) }
-    var stateValue by remember { mutableStateOf(initialState) }
-    var invalidDetails by remember { mutableStateOf(false) }
-    AppBackground {
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp)) {
-            TextButton(onClick = onBack) { Text(stringResource(R.string.settings_back), color = Cyan) }
-            Text(stringResource(R.string.profile_edit), color = White, fontSize = 26.sp, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.height(18.dp))
-            PremiumAuthCard {
-                PremiumField(name, { name = it }, stringResource(R.string.field_full_name)); Spacer(Modifier.height(10.dp))
-                PremiumField(email, { email = it }, stringResource(R.string.field_email)); Spacer(Modifier.height(10.dp))
-                PremiumField(mobile, { mobile = it.filter(Char::isDigit).take(10) }, stringResource(R.string.field_mobile)); Spacer(Modifier.height(10.dp))
-                PremiumField(district, { district = it }, stringResource(R.string.field_district)); Spacer(Modifier.height(10.dp))
-                PremiumField(stateValue, { stateValue = it }, stringResource(R.string.field_state)); Spacer(Modifier.height(15.dp))
-                if (invalidDetails) {
-                    Text(stringResource(R.string.profile_invalid_name_email), color = Color.Red, fontSize = 12.sp)
-                }
-                PremiumButton(stringResource(R.string.profile_save_changes), {
-                    if (name.isBlank() || email.isBlank() || !android.util.Patterns.EMAIL_ADDRESS.matcher(email).matches()) invalidDetails = true
-                    else onSave(name.trim(), email.trim(), mobile.trim(), district.trim(), stateValue.trim())
-                })
-            }
-        }
-    }
-}
-
 @Composable
 fun HelpSupportScreen(onBack: () -> Unit) {
     var subject by remember { mutableStateOf("") }
