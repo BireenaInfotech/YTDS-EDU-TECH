@@ -1,5 +1,4 @@
 package com.ytdsedutech.app
-import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.layout.ContentScale
@@ -27,10 +26,12 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.core.os.ConfigurationCompat
 import androidx.core.os.LocaleListCompat
 import androidx.activity.compose.setContent
 import androidx.compose.animation.core.*
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -54,7 +55,6 @@ import androidx.compose.ui.unit.sp
 // GLOSSY BLUE + PURPLE COLOR PALETTE
 // --------------------------------------------------
 
-private val Navy = Color(0xFF07133D)
 
 private val RoyalBlue = Color(0xFF287BFF)
 private val Purple = Color(0xFF8A3FFC)
@@ -1073,33 +1073,20 @@ fun MainAppScreen(
                 containerColor = MaterialTheme.colorScheme.surfaceContainer
             ) {
 
-                val tabs = mapOf(
-                    "Home" to R.string.tab_home,
-                    "Categories" to R.string.tab_categories,
-                    "Downloads" to R.string.tab_downloads,
-                    "Profile" to R.string.profile_tab
+                val tabs = listOf(
+                    Triple("Home", R.string.tab_home, R.drawable.ic_nav_home),
+                    Triple("Categories", R.string.tab_categories, R.drawable.ic_nav_categories),
+                    Triple("Downloads", R.string.tab_downloads, R.drawable.ic_profile_download),
+                    Triple("Profile", R.string.profile_tab, R.drawable.ic_profile_person)
                 )
 
-                tabs.forEach { (tab, label) ->
-
+                tabs.forEach { (tab, label, icon) ->
                     NavigationBarItem(
                         selected = selectedTab == tab,
                         onClick = { onTabChange(tab) },
-
-                        icon = {
-                            Text(
-                                when (tab) {
-                                    "Home" -> "⌂"
-                                    "Categories" -> "▦"
-                                    "Downloads" -> "⬇"
-                                    else -> "👤"
-                                },
-                                fontSize = 20.sp
-                            )
-                        },
-
+                        icon = { Icon(painterResource(icon), contentDescription = null) },
                         label = {
-                            Text(stringResource(label), fontSize = 10.sp)
+                            Text(stringResource(label), style = MaterialTheme.typography.labelMedium)
                         },
 
                         colors = NavigationBarItemDefaults.colors(
@@ -1161,249 +1148,6 @@ fun MainAppScreen(
 }
 
 // --------------------------------------------------
-// HOME SCREEN
-// --------------------------------------------------
-
-
-
-@Composable
-fun HomeScreen(
-    onOpenCategory: (String) -> Unit,
-    onNotifications: () -> Unit,
-    onSeeAll: () -> Unit
-) {
-    var search by remember { mutableStateOf("") }
-    var banner by remember { mutableIntStateOf(0) }
-
-    val bannerTitles = listOf(
-        stringResource(R.string.home_banner_start),
-        stringResource(R.string.home_banner_exams),
-        stringResource(R.string.learning_tagline)
-    )
-
-    // Automatic sliding every 3.5 seconds
-    LaunchedEffect(Unit) {
-        while (true) {
-            delay(3500)
-            banner = (banner + 1) % bannerTitles.size
-        }
-    }
-
-    AppBackground {
-        Column(
-            Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(17.dp)
-        ) {
-
-            // HEADER
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        stringResource(R.string.app_name),
-                        color = MaterialTheme.colorScheme.primary,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Text(
-                        stringResource(R.string.home_greeting),
-                        color = MaterialTheme.colorScheme.onSurface,
-                        fontSize = 24.sp,
-                        fontWeight = FontWeight.ExtraBold
-                    )
-                }
-
-                IconButton(onClick = onNotifications) {
-                    Text("🔔", fontSize = 25.sp)
-                }
-
-                AppLogo(45.dp)
-            }
-
-            Spacer(Modifier.height(18.dp))
-
-            // SEARCH
-            PremiumField(
-                search,
-                { search = it },
-                stringResource(R.string.home_search)
-            )
-
-            Spacer(Modifier.height(18.dp))
-
-
-
-            // TEXT BANNER SLIDER
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-
-                Crossfade(
-                    targetState = banner,
-                    animationSpec = tween(700),
-                    label = "BannerTransition"
-                ) { currentBanner ->
-
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 170.dp)
-                            .clip(RoundedCornerShape(22.dp))
-                            .background(
-                                Brush.horizontalGradient(
-                                    colors = listOf(
-                                        Navy,
-                                        Color(0xFF233E78),
-                                        Color(0xFF246BFD)
-                                    )
-                                )
-                            )
-                            .padding(20.dp),
-                        contentAlignment = Alignment.CenterStart
-                    ) {
-                        Column {
-                            Text(
-                                stringResource(R.string.home_learning_zone),
-                                color = White.copy(alpha = 0.9f),
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold
-                            )
-
-                            Spacer(Modifier.height(10.dp))
-
-                            Text(
-                                bannerTitles[currentBanner],
-                                color = White,
-                                fontSize = 22.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                lineHeight = 27.sp
-                            )
-
-                            Spacer(Modifier.height(8.dp))
-
-                            Text(
-                                stringResource(R.string.learning_tagline),
-                                color = White,
-                                fontSize = 12.sp
-                            )
-
-                            TextButton(
-                                onClick = {
-                                    banner =
-                                        (banner + 1) % bannerTitles.size
-                                }
-                            ) {
-                                Text(
-                                    stringResource(R.string.home_explore_now),
-                                    color = White,
-                                    fontWeight = FontWeight.Bold
-                                )
-                            }
-                        }
-                    }
-                }
-
-                Spacer(Modifier.height(11.dp))
-
-                // SLIDE INDICATORS - ONLY ONE ROW
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    bannerTitles.indices.forEach { index ->
-                        Box(
-                            Modifier
-                                .width(if (banner == index) 19.dp else 6.dp)
-                                .height(6.dp)
-                                .clip(RoundedCornerShape(50))
-                                .background(
-                                    if (banner == index) Cyan
-                                    else White.copy(alpha = 0.4f)
-                                )
-                        )
-                    }
-                }
-            }
-
-
-
-            Spacer(Modifier.height(22.dp))
-
-            // POPULAR CATEGORIES
-
-    // POPULAR CATEGORIES
-
-    // POPULAR CATEGORIES
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(
-            text = stringResource(R.string.home_popular_categories),
-            color = MaterialTheme.colorScheme.onSurface,
-            fontSize = 20.sp,
-            fontWeight = FontWeight.Bold,
-            modifier = Modifier.weight(1f)
-        )
-
-        TextButton(onClick = onSeeAll) {
-            Text(
-                text = stringResource(R.string.home_see_all),
-                color = MaterialTheme.colorScheme.primary
-            )
-        }
-    }
-
-    val filteredCategories = learningCategories.filter { category ->
-        stringResource(category.title).contains(search, ignoreCase = true) ||
-            category.id.contains(search, ignoreCase = true)
-    }
-
-    val displayItems = if (search.isBlank()) {
-        filteredCategories.take(8)
-    } else {
-        filteredCategories
-    }
-
-    displayItems.chunked(2).forEach { pair ->
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(11.dp)
-        ) {
-            pair.forEach { category ->
-                CategoryCard(
-                    category,
-                    Modifier.weight(1f)
-                ) {
-                    onOpenCategory(category.id)
-                }
-            }
-
-            if (pair.size == 1) {
-                Spacer(Modifier.weight(1f))
-            }
-        }
-    }
-
-    Spacer(Modifier.height(15.dp))
-
-    Text(
-        text = stringResource(R.string.home_more_learning),
-        color = MaterialTheme.colorScheme.primary,
-        fontSize = 18.sp,
-        fontWeight = FontWeight.Bold
-    )
-
-    Text(
-        text = stringResource(R.string.home_discover),
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        fontSize = 13.sp
-    )
-
-
-    } // Column close
-
-  } // AppBackground close
-
-} // HomeScreen close
-
-
-
-// --------------------------------------------------
 // CATEGORY CARD
 // --------------------------------------------------
 
@@ -1413,38 +1157,42 @@ fun CategoryCard(
     modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
-
-    Card(
+    val colors = MaterialTheme.colorScheme
+    OutlinedCard(
         onClick = onClick,
-        modifier = modifier.padding(vertical = 5.dp),
+        modifier = modifier,
         shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surface
-        ),
-        elevation = CardDefaults.cardElevation(5.dp)
+        colors = CardDefaults.outlinedCardColors(containerColor = colors.surface),
+        border = BorderStroke(1.dp, colors.outlineVariant)
     ) {
-
         Column(
-            Modifier
-                .fillMaxWidth()
-                .height(112.dp)
-                .padding(12.dp),
-            horizontalAlignment = Alignment.Start,
-            verticalArrangement = Arrangement.Center
+            Modifier.fillMaxWidth().padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-
-            Text(
-                category.icon,
-                fontSize = 27.sp
-            )
-
-            Spacer(Modifier.height(5.dp))
-
+            Row(
+                Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Box(
+                    Modifier.size(42.dp).background(
+                        category.color.copy(alpha = 0.14f),
+                        RoundedCornerShape(12.dp)
+                    ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(category.icon, fontSize = 20.sp, modifier = Modifier.clearAndSetSemantics {})
+                }
+                Icon(
+                    painterResource(R.drawable.ic_profile_next), null,
+                    Modifier.size(18.dp), tint = colors.onSurfaceVariant
+                )
+            }
             Text(
                 stringResource(category.title),
-                color = MaterialTheme.colorScheme.onSurface,
-                fontWeight = FontWeight.Bold,
-                fontSize = 13.sp
+                style = MaterialTheme.typography.titleSmall,
+                color = colors.onSurface,
+                fontWeight = FontWeight.SemiBold
             )
         }
     }

@@ -45,7 +45,7 @@
     <string name="tab_downloads">डाउनलोड</string>
     <string name="home_banner_start">अपनी पढ़ाई शुरू करें</string>
     <string name="home_banner_exams">अपनी परीक्षाओं की तैयारी करें</string>
-    <string name="home_greeting">नमस्ते, विद्यार्थी! 👋</string>
+    <string name="home_greeting">नमस्ते, विद्यार्थी!</string>
     <string name="home_search">टेस्ट, किताबें और विषय खोजें</string>
     <string name="home_learning_zone">विशेष अध्ययन क्षेत्र</string>
     <string name="home_explore_now">अभी देखें →</string>
@@ -209,4 +209,8 @@
     <string name="profile_discard_message">प्रोफ़ाइल के बिना सहेजे गए बदलाव खो जाएँगे।</string>
     <string name="profile_discard">बदलाव छोड़ें</string>
     <string name="profile_keep_editing">संपादन जारी रखें</string>
+    <string name="home_search_clear">खोज साफ़ करें</string>
+    <string name="home_search_results">खोज परिणाम</string>
+    <string name="home_search_empty">कोई श्रेणी नहीं मिली</string>
+    <string name="home_search_hint">कोई दूसरा विषय या शब्द खोजें।</string>
 </resources>
