@@ -188,7 +188,6 @@ fun PersonalDetailsScreen(
     name: String, email: String, mobile: String, district: String, state: String,
     onBack: () -> Unit, onEdit: () -> Unit
 ) {
-    BackHandler(onBack = onBack)
     ProfilePage(R.string.profile_personal_details, onBack) {
         ProfilePanel {
             Column(Modifier.padding(horizontal = 20.dp, vertical = 6.dp)) {

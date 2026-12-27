@@ -29,6 +29,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.core.os.ConfigurationCompat
 import androidx.core.os.LocaleListCompat
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.BorderStroke
@@ -144,8 +145,25 @@ fun AppLogo(size: androidx.compose.ui.unit.Dp = 78.dp) {
 @Composable
 fun YTDSApp(darkMode: Boolean, onDarkModeChange: (Boolean) -> Unit) {
 
-    var page by rememberSaveable { mutableStateOf("Splash") }
-    var selectedTab by rememberSaveable { mutableStateOf("Home") }
+    var backStack by rememberSaveable { mutableStateOf(arrayListOf("Splash")) }
+    val page = backStack.last()
+    val goBack: () -> Unit = {
+        if (backStack.size > 1) backStack = ArrayList(backStack.dropLast(1))
+    }
+    fun resetTo(target: String) {
+        backStack = arrayListOf(target)
+    }
+    fun navigateTo(target: String) {
+        val existing = backStack.indexOf(target)
+        backStack = if (existing >= 0) {
+            ArrayList(backStack.take(existing + 1))
+        } else {
+            ArrayList(backStack + target)
+        }
+    }
+
+    // Edit Profile intercepts Back to handle unsaved changes before calling goBack.
+    BackHandler(enabled = backStack.size > 1 && page != "EditProfile", onBack = goBack)
     var selectedCategory by rememberSaveable { mutableStateOf("") }
     var selectedFeature by rememberSaveable { mutableStateOf("") }
     val context = LocalContext.current.applicationContext
@@ -184,7 +202,7 @@ fun YTDSApp(darkMode: Boolean, onDarkModeChange: (Boolean) -> Unit) {
     LaunchedEffect(Unit) {
         if (page == "Splash") {
             delay(2500)
-            page = "Welcome"
+            resetTo("Welcome")
         }
     }
 
@@ -193,49 +211,46 @@ fun YTDSApp(darkMode: Boolean, onDarkModeChange: (Boolean) -> Unit) {
         "Splash" -> SplashScreen()
 
         "Welcome" -> WelcomeScreen(
-            onLogin = { page = "Login" },
-            onRegister = { page = "Register" }
+            onLogin = { navigateTo("Login") },
+            onRegister = { navigateTo("Register") }
         )
 
         "Login" -> LoginScreen(
-            onLogin = { page = "Home" },
-            onRegister = { page = "Register" },
-            onForgot = { page = "Forgot" },
-            onBack = { page = "Welcome" }
+            onLogin = { resetTo("Home") },
+            onRegister = { navigateTo("Register") },
+            onForgot = { navigateTo("Forgot") },
+            onBack = goBack
         )
 
         "Register" -> RegisterScreen(
-            onRegister = {
-                page = "Home"
-                selectedTab = "Home"
-            },
-            onLogin = { page = "Login" },
-            onBack = { page = "Welcome" }
+            onRegister = { resetTo("Home") },
+            onLogin = { navigateTo("Login") },
+            onBack = goBack
         )
 
         "Forgot" -> ForgotPasswordScreen(
-            onBack = { page = "Login" }
+            onBack = goBack
         )
 
         "Home", "Categories", "Downloads", "Profile" -> {
 
             MainAppScreen(
-                selectedTab = selectedTab,
-                onTabChange = {
-                    selectedTab = it
-                    page = it
+                selectedTab = page,
+                onTabChange = { tab ->
+                    if (tab != page) {
+                        backStack = if (tab == "Home") arrayListOf("Home") else arrayListOf("Home", tab)
+                    }
                 },
-                onOpenPage = { page = it },
-                onOpenProfilePage = { target ->
-                    if (target == "Downloads") selectedTab = "Downloads"
-                    page = target
+                onOpenPage = { target ->
+                    if (target == "Welcome") resetTo(target) else navigateTo(target)
                 },
+                onOpenProfilePage = { navigateTo(it) },
                 onProfileName = studentName ?: defaultStudentName,
                 onProfileEmail = studentEmail,
                 savedMaterials = savedMaterials,
                 onOpenCategory = {
                     selectedCategory = it
-                    page = "Detail"
+                    navigateTo("Detail")
                 }
             )
         }
@@ -243,29 +258,20 @@ fun YTDSApp(darkMode: Boolean, onDarkModeChange: (Boolean) -> Unit) {
         "Settings" -> SettingsScreen(
             darkMode = darkMode,
             onDarkModeChange = onDarkModeChange,
-            onOpenPage = { page = it },
-            onBack = { page = "Profile" },
-            onLogout = {
-                page = "Welcome"
-                selectedTab = "Home"
-            }
+            onOpenPage = { navigateTo(it) },
+            onBack = goBack,
+            onLogout = { resetTo("Welcome") }
         )
 
-        "Notifications" -> NotificationsScreen {
-            page = "Home"
-            selectedTab = "Home"
-        }
+        "Notifications" -> NotificationsScreen(onBack = goBack)
 
         "Detail" -> CategoryDetailScreen(
             categoryId = selectedCategory,
             onOpenFeature = { feature ->
                 selectedFeature = feature
-                page = "CategoryFeature"
+                navigateTo("CategoryFeature")
             },
-            onBack = {
-                page = "Categories"
-                selectedTab = "Categories"
-            }
+            onBack = goBack
         )
 
         "CategoryFeature" -> CategoryFeatureScreen(
@@ -274,21 +280,21 @@ fun YTDSApp(darkMode: Boolean, onDarkModeChange: (Boolean) -> Unit) {
             completedLessons = completedLessons,
             quizScores = quizScores,
             savedMaterials = savedMaterials,
-            onBack = { page = "Detail" }
+            onBack = goBack
         )
 
         "PersonalDetails" -> PersonalDetailsScreen(
             name = studentName ?: defaultStudentName, email = studentEmail, mobile = studentMobile,
             district = studentDistrict, state = studentState,
-            onBack = { page = "Profile" },
-            onEdit = { page = "EditProfile" }
+            onBack = goBack,
+            onEdit = { navigateTo("EditProfile") }
         )
 
         "EditProfile" -> EditProfileScreen(
             initialName = studentName ?: defaultStudentName, initialEmail = studentEmail,
             initialMobile = studentMobile, initialDistrict = studentDistrict,
             initialState = studentState,
-            onBack = { page = "Profile" },
+            onBack = goBack,
             onSave = { name, email, mobile, district, stateValue ->
                 studentName = if (studentName == null && name == defaultStudentName) null else name
                 studentEmail = email
@@ -302,18 +308,19 @@ fun YTDSApp(darkMode: Boolean, onDarkModeChange: (Boolean) -> Unit) {
                     .putString("district", district)
                     .putString("state", stateValue)
                     .apply()
-                page = "PersonalDetails"
+                goBack()
+                navigateTo("PersonalDetails")
             }
         )
 
-        "HelpSupport" -> HelpSupportScreen(onBack = { page = "Profile" })
-        "PrivacyPolicy" -> LegalInfoScreen(title = R.string.profile_privacy_policy, onBack = { page = "Profile" })
-        "TermsConditions" -> LegalInfoScreen(title = R.string.profile_terms_conditions, onBack = { page = "Profile" })
-        "AboutApp" -> LegalInfoScreen(title = R.string.settings_about, onBack = { page = "Settings" })
+        "HelpSupport" -> HelpSupportScreen(onBack = goBack)
+        "PrivacyPolicy" -> LegalInfoScreen(title = R.string.profile_privacy_policy, onBack = goBack)
+        "TermsConditions" -> LegalInfoScreen(title = R.string.profile_terms_conditions, onBack = goBack)
+        "AboutApp" -> LegalInfoScreen(title = R.string.settings_about, onBack = goBack)
 
         "DisableAccount" -> DisableAccountScreen(
-            onBack = { page = "Profile" },
-            onConfirm = { page = "Welcome" }
+            onBack = goBack,
+            onConfirm = { resetTo("Welcome") }
         )
     }
 }
