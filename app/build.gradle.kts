@@ -3,6 +3,11 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 
+val materialsApiUrl = providers.gradleProperty("materialsApiUrl").orNull.orEmpty().trimEnd('/')
+require(materialsApiUrl.isEmpty() || Regex("""https://[a-zA-Z0-9.-]+(:[0-9]+)?""").matches(materialsApiUrl)) {
+    "materialsApiUrl must be an HTTPS origin with an optional port."
+}
+
 android {
     namespace = "com.ytdsedutech.app"
     compileSdk {
@@ -15,11 +20,16 @@ android {
         targetSdk = 37
         versionCode = 1
         versionName = "1.0"
+        buildConfigField("String", "MATERIALS_API_URL", "\"$materialsApiUrl\"")
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     buildTypes {
+        debug {
+            val debugUrl = materialsApiUrl.ifBlank { "http://127.0.0.1:8000" }
+            buildConfigField("String", "MATERIALS_API_URL", "\"$debugUrl\"")
+        }
         release {
             optimization {
                 enable = false
@@ -32,6 +42,7 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 }
 

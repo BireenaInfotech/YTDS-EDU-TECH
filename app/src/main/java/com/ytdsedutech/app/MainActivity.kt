@@ -1850,7 +1850,6 @@ fun CategoryFeatureScreen(category: String, feature: String, completedLessons: M
     var submitted by remember(category, feature) { mutableStateOf(false) }
     var openedLesson by remember(category, feature) { mutableStateOf<String?>(null) }
     var lessonCompleted by remember(category, feature) { mutableStateOf(false) }
-    var lastSavedMaterial by remember(category, feature) { mutableStateOf<Int?>(null) }
     AppBackground {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp)) {
             TextButton(onClick = onBack) { Text(stringResource(R.string.category_back, categoryTitle), color = MaterialTheme.colorScheme.primary) }
@@ -1954,21 +1953,7 @@ fun CategoryFeatureScreen(category: String, feature: String, completedLessons: M
                 }
 
                 "Study Materials" -> {
-                    sampleMaterials.forEach { (materialId, label) ->
-                        DetailOption(stringResource(R.string.material_item, stringResource(label))) {
-                            val savedKey = "$category|$materialId"
-                            if (savedKey !in savedMaterials) savedMaterials.add(savedKey)
-                            lastSavedMaterial = label
-                        }
-                    }
-                    Text(
-                        stringResource(R.string.materials_demo_notice),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontSize = 12.sp
-                    )
-                    lastSavedMaterial?.let { label ->
-                        Text(stringResource(R.string.material_saved, stringResource(label)), color = MaterialTheme.colorScheme.primary)
-                    }
+                    PublishedMaterials(category)
                 }
 
                 "Previous Questions" -> {
