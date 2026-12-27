@@ -1,57 +1,51 @@
 package com.ytdsedutech.app.ui.theme
 
-import android.app.Activity
-import android.os.Build
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.dynamicDarkColorScheme
-import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.graphics.Color
 
 private val DarkColorScheme = darkColorScheme(
-    primary = Purple80,
-    secondary = PurpleGrey80,
-    tertiary = Pink80
+    primary = Color(0xFFB2C5FF),
+    onPrimary = Color(0xFF112759),
+    primaryContainer = Color(0xFF294481),
+    onPrimaryContainer = Color(0xFFE5ECFF),
+    background = Color(0xFF10192E),
+    onBackground = Color(0xFFF0F3FC),
+    surface = Color(0xFF18233B),
+    onSurface = Color(0xFFF0F3FC),
+    surfaceVariant = Color(0xFF26334F),
+    onSurfaceVariant = Color(0xFFC1CBE1),
+    surfaceContainer = Color(0xFF1E2B46),
+    surfaceContainerHigh = Color(0xFF283653),
+    outline = Color(0xFF8695B3),
+    outlineVariant = Color(0xFF3C4C69),
+    error = Color(0xFFFFB4AB)
 )
 
 private val LightColorScheme = lightColorScheme(
-    primary = Purple40,
-    secondary = PurpleGrey40,
-    tertiary = Pink40
-
-    /* Other default colors to override
-    background = Color(0xFFFFFBFE),
-    surface = Color(0xFFFFFBFE),
+    primary = Color(0xFF244CC5),
     onPrimary = Color.White,
-    onSecondary = Color.White,
-    onTertiary = Color.White,
-    onBackground = Color(0xFF1C1B1F),
-    onSurface = Color(0xFF1C1B1F),
-    */
+    primaryContainer = Color(0xFFDCE6FF),
+    onPrimaryContainer = Color(0xFF102B78),
+    background = Color(0xFFF1F5FF),
+    onBackground = Color(0xFF17264A),
+    surface = Color.White,
+    onSurface = Color(0xFF17264A),
+    surfaceVariant = Color(0xFFE8EEFC),
+    onSurfaceVariant = Color(0xFF4A5C7E),
+    surfaceContainer = Color(0xFFE4ECFF),
+    surfaceContainerHigh = Color(0xFFDBE5FB),
+    outline = Color(0xFF627496),
+    outlineVariant = Color(0xFFD1DCF2),
+    error = Color(0xFFB3261E)
 )
 
 @Composable
-fun YTDSEDUTECHTheme(
-    darkTheme: Boolean = isSystemInDarkTheme(),
-    // Dynamic color is available on Android 12+
-    dynamicColor: Boolean = true,
-    content: @Composable () -> Unit
-) {
-    val colorScheme = when {
-        dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
-            val context = LocalContext.current
-            if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-        }
-
-        darkTheme -> DarkColorScheme
-        else -> LightColorScheme
-    }
-
+fun YTDSEDUTECHTheme(darkTheme: Boolean, content: @Composable () -> Unit) {
     MaterialTheme(
-        colorScheme = colorScheme,
+        colorScheme = if (darkTheme) DarkColorScheme else LightColorScheme,
         typography = Typography,
         content = content
     )

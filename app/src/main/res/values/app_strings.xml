@@ -45,7 +45,7 @@
     <string name="tab_downloads">Downloads</string>
     <string name="home_banner_start">Start Your Learning Journey</string>
     <string name="home_banner_exams">Prepare for Your Exams</string>
-    <string name="home_greeting">Hello, Student! 👋</string>
+    <string name="home_greeting">Hello, Student!</string>
     <string name="home_search">Search tests, books and subjects</string>
     <string name="home_learning_zone">SPECIAL LEARNING ZONE</string>
     <string name="home_explore_now">EXPLORE NOW →</string>
@@ -209,4 +209,8 @@
     <string name="profile_discard_message">Your unsaved profile changes will be lost.</string>
     <string name="profile_discard">Discard</string>
     <string name="profile_keep_editing">Keep editing</string>
+    <string name="home_search_clear">Clear search</string>
+    <string name="home_search_results">Search results</string>
+    <string name="home_search_empty">No matching categories</string>
+    <string name="home_search_hint">Try a different subject or keyword.</string>
 </resources>
