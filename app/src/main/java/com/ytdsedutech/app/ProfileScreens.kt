@@ -25,10 +25,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-private val ProfileNavy = Color(0xFF101C3D)
 private val ProfileBlue = Color(0xFF244DD6)
-private val SecondaryText = Color(0xFF526382)
-private val DividerTint = Color(0xFFE6EBF5)
 private val PanelShape = RoundedCornerShape(20.dp)
 
 @Composable
@@ -40,7 +37,7 @@ private fun ProfilePage(
     // The main tab already receives its insets from the navigation scaffold.
     val insets = if (onBack == null) Modifier else Modifier.safeDrawingPadding().imePadding()
     Box(
-        Modifier.fillMaxSize().background(ProfileNavy).then(insets),
+        Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).then(insets),
         contentAlignment = Alignment.TopCenter
     ) {
         Column(
@@ -51,10 +48,10 @@ private fun ProfilePage(
                 if (onBack != null) {
                     IconButton(onClick = onBack) {
                         Icon(painterResource(R.drawable.ic_profile_back),
-                            stringResource(R.string.profile_back), tint = Color.White)
+                            stringResource(R.string.profile_back), tint = MaterialTheme.colorScheme.onBackground)
                     }
                 }
-                Text(stringResource(title), color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+                Text(stringResource(title), color = MaterialTheme.colorScheme.onBackground, fontSize = 25.sp, fontWeight = FontWeight.Bold)
             }
             Spacer(Modifier.height(12.dp))
             content()
@@ -65,13 +62,13 @@ private fun ProfilePage(
 
 @Composable
 internal fun ProfilePanel(content: @Composable ColumnScope.() -> Unit) {
-    Column(Modifier.fillMaxWidth().clip(PanelShape).background(Color.White), content = content)
+    Column(Modifier.fillMaxWidth().clip(PanelShape).background(MaterialTheme.colorScheme.surface), content = content)
 }
 
 @Composable
 private fun ProfileSection(@StringRes title: Int, content: @Composable ColumnScope.() -> Unit) {
     Text(
-        stringResource(title), color = Color(0xFFBCCEF9), fontWeight = FontWeight.SemiBold,
+        stringResource(title), color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.SemiBold,
         fontSize = 14.sp, modifier = Modifier.padding(start = 4.dp, top = 20.dp, bottom = 8.dp)
     )
     ProfilePanel(content)
@@ -134,12 +131,12 @@ fun ProfileScreen(
         }
         Spacer(Modifier.height(20.dp))
         OutlinedButton(onClick = onLogout, modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp)) {
-            Icon(painterResource(R.drawable.ic_profile_logout), null, Modifier.size(20.dp), Color.White)
+            Icon(painterResource(R.drawable.ic_profile_logout), null, Modifier.size(20.dp), MaterialTheme.colorScheme.primary)
             Spacer(Modifier.width(10.dp))
-            Text(stringResource(R.string.profile_logout), color = Color.White)
+            Text(stringResource(R.string.profile_logout))
         }
         TextButton(onClick = onDisable, modifier = Modifier.align(Alignment.CenterHorizontally)) {
-            Text(stringResource(R.string.profile_disable_account), color = Color(0xFFFFACB5))
+            Text(stringResource(R.string.profile_disable_account), color = MaterialTheme.colorScheme.error)
         }
     }
 }
@@ -156,20 +153,20 @@ internal fun ProfileMenuItem(
             .heightIn(min = 58.dp).padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(painterResource(icon), null, Modifier.size(22.dp), ProfileBlue)
+        Icon(painterResource(icon), null, Modifier.size(22.dp), MaterialTheme.colorScheme.primary)
         Text(stringResource(title), modifier = Modifier.weight(1f).padding(horizontal = 14.dp),
-            color = ProfileNavy, fontSize = 15.sp, fontWeight = FontWeight.Medium)
-        Icon(painterResource(R.drawable.ic_profile_next), null, Modifier.size(18.dp), SecondaryText)
+            color = MaterialTheme.colorScheme.onSurface, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+        Icon(painterResource(R.drawable.ic_profile_next), null, Modifier.size(18.dp), MaterialTheme.colorScheme.onSurfaceVariant)
     }
-    if (!last) HorizontalDivider(Modifier.padding(start = 52.dp), color = DividerTint)
+    if (!last) HorizontalDivider(Modifier.padding(start = 52.dp), color = MaterialTheme.colorScheme.outlineVariant)
 }
 
 @Composable
 private fun InfoLine(@StringRes label: Int, value: String) {
     Column(Modifier.fillMaxWidth().padding(vertical = 13.dp)) {
-        Text(stringResource(label), color = SecondaryText, fontSize = 13.sp)
+        Text(stringResource(label), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
         Text(value.ifBlank { stringResource(R.string.profile_value_missing) },
-            color = if (value.isBlank()) SecondaryText else ProfileNavy,
+            color = if (value.isBlank()) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
             fontSize = 17.sp, fontWeight = FontWeight.Medium)
     }
 }
@@ -180,8 +177,7 @@ private fun ProfileButton(@StringRes title: Int, onClick: () -> Unit) {
     Button(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp),
-        shape = RoundedCornerShape(16.dp),
-        colors = ButtonDefaults.buttonColors(containerColor = ProfileBlue, contentColor = Color.White)
+        shape = RoundedCornerShape(16.dp)
     ) {
         Text(stringResource(title), fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
     }
@@ -197,18 +193,18 @@ fun PersonalDetailsScreen(
         ProfilePanel {
             Column(Modifier.padding(horizontal = 20.dp, vertical = 6.dp)) {
                 InfoLine(R.string.field_full_name, name)
-                HorizontalDivider(color = DividerTint)
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 InfoLine(R.string.field_email, email)
-                HorizontalDivider(color = DividerTint)
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 InfoLine(R.string.field_mobile, mobile)
-                HorizontalDivider(color = DividerTint)
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 InfoLine(R.string.field_district, district)
-                HorizontalDivider(color = DividerTint)
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 InfoLine(R.string.field_state, state)
             }
         }
         ProfileButton(R.string.profile_edit, onEdit)
-        Text(stringResource(R.string.profile_device), color = Color(0xFFBCCEF9), fontSize = 13.sp,
+        Text(stringResource(R.string.profile_device), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp,
             modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 12.dp))
     }
 }
@@ -263,22 +259,20 @@ fun EditProfileScreen(
 
     ProfilePage(R.string.profile_edit, requestBack) {
         ProfilePanel {
-            MaterialTheme(colorScheme = lightColorScheme(primary = ProfileBlue, onSurface = ProfileNavy)) {
-                Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    ProfileInput(R.string.field_full_name, name, error = if (submitted && invalidName) R.string.profile_name_required else null) {
-                        name = it
-                    }
-                    ProfileInput(R.string.field_email, email, KeyboardType.Email,
-                        error = if (submitted && invalidEmail) R.string.profile_email_invalid else null) {
-                        email = it
-                    }
-                    ProfileInput(R.string.field_mobile, mobile, KeyboardType.Phone,
-                        error = if (submitted && invalidMobile) R.string.profile_mobile_invalid else null) {
-                        mobile = it
-                    }
-                    ProfileInput(R.string.field_district, district) { district = it }
-                    ProfileInput(R.string.field_state, stateValue) { stateValue = it }
+            Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                ProfileInput(R.string.field_full_name, name, error = if (submitted && invalidName) R.string.profile_name_required else null) {
+                    name = it
                 }
+                ProfileInput(R.string.field_email, email, KeyboardType.Email,
+                    error = if (submitted && invalidEmail) R.string.profile_email_invalid else null) {
+                    email = it
+                }
+                ProfileInput(R.string.field_mobile, mobile, KeyboardType.Phone,
+                    error = if (submitted && invalidMobile) R.string.profile_mobile_invalid else null) {
+                    mobile = it
+                }
+                ProfileInput(R.string.field_district, district) { district = it }
+                ProfileInput(R.string.field_state, stateValue) { stateValue = it }
             }
         }
         ProfileButton(R.string.profile_save) {

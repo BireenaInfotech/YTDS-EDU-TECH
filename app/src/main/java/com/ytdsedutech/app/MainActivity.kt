@@ -10,6 +10,9 @@ import kotlinx.coroutines.delay
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
 import android.os.Bundle
+import android.content.Context
+import androidx.core.view.WindowCompat
+import com.ytdsedutech.app.ui.theme.YTDSEDUTECHTheme
 import androidx.annotation.StringRes
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
@@ -52,7 +55,6 @@ import androidx.compose.ui.unit.sp
 // --------------------------------------------------
 
 private val Navy = Color(0xFF07133D)
-private val Navy2 = Color(0xFF101B55)
 
 private val RoyalBlue = Color(0xFF287BFF)
 private val Purple = Color(0xFF8A3FFC)
@@ -62,11 +64,7 @@ private val Teal = Color(0xFF287BFF)
 private val Orange = Color(0xFF8A3FFC)
 private val Pink = Color(0xFF8A3FFC)
 
-private val LightBlue = Color(0xFFEAF1FF)
 private val White = Color.White
-private val DarkText = Color(0xFF17264A)
-private val Muted = Color(0xFF657493)
-private val SoftBlue = Color(0xFFB8CEFF)
 
 private val GlossyGradient = Brush.linearGradient(
     colors = listOf(
@@ -77,33 +75,6 @@ private val GlossyGradient = Brush.linearGradient(
     )
 )
 
-private val AppGradient = Brush.verticalGradient(
-    colors = listOf(
-        Color(0xFF07133D),
-        Color(0xFF102B78),
-        Color(0xFF32106F),
-        Color(0xFF07133D)
-    )
-)
-
-private val CategoryGradient = Brush.verticalGradient(
-    colors = listOf(
-        Color(0xFFFF008C),
-        Color(0xFFFF009D),
-        Color(0xFFFF0066)
-    )
-)
-
-private val DownloadGradient = Brush.linearGradient(
-    colors = listOf(
-        Color(0xFFB6FF00), // Yellow-Green
-        Color(0xFF00C853)  // Green
-    ),
-    start = Offset(0f, 0f),
-    end = Offset(900f, 1600f)
-)
-
-
 // --------------------------------------------------
 // MAIN ACTIVITY
 // --------------------------------------------------
@@ -112,18 +83,23 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
+        val appearance = getSharedPreferences("appearance", Context.MODE_PRIVATE)
         setContent {
-            MaterialTheme(
-                colorScheme = darkColorScheme(
-                    primary = RoyalBlue,
-                    background = Navy,
-                    surface = Navy2,
-                    onPrimary = White,
-                    onBackground = White,
-                    onSurface = White
+            var darkMode by remember { mutableStateOf(appearance.getBoolean("dark_mode", true)) }
+            SideEffect {
+                WindowCompat.getInsetsController(window, window.decorView).apply {
+                    isAppearanceLightStatusBars = !darkMode
+                    isAppearanceLightNavigationBars = !darkMode
+                }
+            }
+            YTDSEDUTECHTheme(darkTheme = darkMode) {
+                YTDSApp(
+                    darkMode = darkMode,
+                    onDarkModeChange = { enabled ->
+                        darkMode = enabled
+                        appearance.edit().putBoolean("dark_mode", enabled).apply()
+                    }
                 )
-            ) {
-                YTDSApp()
             }
         }
     }
@@ -132,30 +108,7 @@ class MainActivity : AppCompatActivity() {
 @Composable
 fun AppBackground(content: @Composable BoxScope.() -> Unit) {
     Box(
-        Modifier
-            .fillMaxSize()
-            .background(AppGradient),
-        content = content
-    )
-}
-
-@Composable
-fun LoginRegisterBackground(content: @Composable BoxScope.() -> Unit) {
-    Box(
-        Modifier
-            .fillMaxSize()
-            .background(
-                Brush.linearGradient(
-                    colors = listOf(
-                        Color(0xFF0A3FA8),
-                        Color(0xFF08BDEB),
-                        Color(0xFF25D9C3),
-                        Color(0xFF57E8B5)
-                    ),
-                    start = Offset(0f, Float.POSITIVE_INFINITY),
-                    end = Offset(Float.POSITIVE_INFINITY, 0f)
-                )
-            ),
+        Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
         content = content
     )
 }
@@ -189,7 +142,7 @@ fun AppLogo(size: androidx.compose.ui.unit.Dp = 78.dp) {
 // --------------------------------------------------
 
 @Composable
-fun YTDSApp() {
+fun YTDSApp(darkMode: Boolean, onDarkModeChange: (Boolean) -> Unit) {
 
     var page by rememberSaveable { mutableStateOf("Splash") }
     var selectedTab by rememberSaveable { mutableStateOf("Home") }
@@ -288,6 +241,8 @@ fun YTDSApp() {
         }
 
         "Settings" -> SettingsScreen(
+            darkMode = darkMode,
+            onDarkModeChange = onDarkModeChange,
             onOpenPage = { page = it },
             onBack = { page = "Profile" },
             onLogout = {
@@ -401,14 +356,14 @@ fun SplashScreen() {
 
             Text(
                 stringResource(R.string.app_name),
-                color = White,
+                color = MaterialTheme.colorScheme.onSurface,
                 fontSize = 28.sp,
                 fontWeight = FontWeight.ExtraBold
             )
 
             Text(
                 stringResource(R.string.app_mission),
-                color = Color(0xFFB8CEFF),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Bold
             )
@@ -416,7 +371,7 @@ fun SplashScreen() {
             Spacer(Modifier.height(38.dp))
 
             CircularProgressIndicator(
-                color = Cyan,
+                color = MaterialTheme.colorScheme.primary,
                 strokeWidth = 3.dp,
                 modifier = Modifier.size(30.dp)
             )
@@ -425,7 +380,7 @@ fun SplashScreen() {
 
             Text(
                 stringResource(R.string.splash_loading),
-                color = White.copy(alpha = 0.8f),
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f),
                 fontSize = 12.sp
             )
         }
@@ -457,14 +412,14 @@ fun WelcomeScreen(
 
             Text(
                 stringResource(R.string.app_name),
-                color = White,
+                color = MaterialTheme.colorScheme.onSurface,
                 fontSize = 30.sp,
                 fontWeight = FontWeight.ExtraBold
             )
 
             Text(
                 stringResource(R.string.app_mission),
-                color = Cyan,
+                color = MaterialTheme.colorScheme.primary,
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Bold
             )
@@ -473,14 +428,14 @@ fun WelcomeScreen(
 
             Text(
                 stringResource(R.string.welcome_headline),
-                color = White,
+                color = MaterialTheme.colorScheme.onSurface,
                 fontSize = 25.sp,
                 fontWeight = FontWeight.Bold
             )
 
             Text(
                 stringResource(R.string.learning_tagline),
-                color = Color(0xFFB8CEFF),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 fontSize = 15.sp
             )
 
@@ -497,11 +452,11 @@ fun WelcomeScreen(
                     .height(55.dp),
                 shape = RoundedCornerShape(16.dp),
                 colors = ButtonDefaults.outlinedButtonColors(
-                    contentColor = White
+                    contentColor = MaterialTheme.colorScheme.primary
                 ),
                 border = androidx.compose.foundation.BorderStroke(
                     1.5.dp,
-                    Cyan
+                    MaterialTheme.colorScheme.outline
                 )
             ) {
                 Text(
@@ -514,7 +469,7 @@ fun WelcomeScreen(
 
             Text(
                 stringResource(R.string.welcome_powered_by),
-                color = Color(0xFFB8CEFF),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 fontSize = 11.sp
             )
         }
@@ -541,18 +496,7 @@ fun PremiumField(
         visualTransformation = if (password)
             PasswordVisualTransformation()
         else androidx.compose.ui.text.input.VisualTransformation.None,
-        shape = RoundedCornerShape(15.dp),
-        colors = OutlinedTextFieldDefaults.colors(
-            focusedContainerColor = Color(0xFFEAF3FF),
-            unfocusedContainerColor = Color(0xFFF4F8FF),
-            focusedBorderColor = RoyalBlue,
-            unfocusedBorderColor = Color(0xFFB8CDED),
-            focusedLabelColor = RoyalBlue,
-            unfocusedLabelColor = Color(0xFF60708F),
-            focusedTextColor = Navy,
-            unfocusedTextColor = Navy,
-            cursorColor = RoyalBlue
-        )
+        shape = RoundedCornerShape(15.dp)
     )
 }
 
@@ -565,15 +509,7 @@ fun PremiumAuthCard(content: @Composable ColumnScope.() -> Unit) {
     Column(
         Modifier
             .fillMaxWidth()
-            .background(
-                Brush.verticalGradient(
-                    listOf(
-                        Color(0xFFFFFFFF),
-                        Color(0xFFEAF1FF)
-                    )
-                ),
-                RoundedCornerShape(25.dp)
-            )
+            .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(25.dp))
             .padding(20.dp),
         content = content
     )
@@ -595,31 +531,9 @@ fun PremiumButton(
         modifier = Modifier
             .fillMaxWidth()
             .height(54.dp),
-        shape = RoundedCornerShape(15.dp),
-        colors = ButtonDefaults.buttonColors(
-            containerColor = RoyalBlue,
-            contentColor = White,
-            disabledContainerColor = Color(0xFF6F8FD0),
-            disabledContentColor = White
-        ),
-        elevation = ButtonDefaults.buttonElevation(
-            defaultElevation = 8.dp,
-            pressedElevation = 2.dp
-        )
+        shape = RoundedCornerShape(15.dp)
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(GlossyGradient, RoundedCornerShape(15.dp)),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                title,
-                fontWeight = FontWeight.Bold,
-                fontSize = 15.sp,
-                color = White
-            )
-        }
+        Text(title, fontWeight = FontWeight.Bold, fontSize = 15.sp)
     }
 }
 
@@ -637,7 +551,7 @@ fun LoginScreen(
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
 
-    LoginRegisterBackground {
+    AppBackground {
 
         Column(
             Modifier
@@ -649,7 +563,7 @@ fun LoginScreen(
         ) {
 
             TextButton(onClick = onBack) {
-                Text(stringResource(R.string.settings_back), color = Cyan)
+                Text(stringResource(R.string.settings_back), color = MaterialTheme.colorScheme.primary)
             }
 
             AppLogo()
@@ -658,12 +572,12 @@ fun LoginScreen(
 
             Text(
                 stringResource(R.string.app_name),
-                color = White,
+                color = MaterialTheme.colorScheme.onSurface,
                 fontSize = 27.sp,
                 fontWeight = FontWeight.ExtraBold
             )
 
-            Text(stringResource(R.string.auth_partner), color = SoftBlue)
+            Text(stringResource(R.string.auth_partner), color = MaterialTheme.colorScheme.onSurfaceVariant)
 
             Spacer(Modifier.height(28.dp))
 
@@ -671,14 +585,14 @@ fun LoginScreen(
 
                 Text(
                     stringResource(R.string.login_welcome),
-                    color = Navy,
+                    color = MaterialTheme.colorScheme.onSurface,
                     fontSize = 25.sp,
                     fontWeight = FontWeight.Bold
                 )
 
                 Text(
                     stringResource(R.string.login_subtitle),
-                    color = Muted,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     fontSize = 13.sp
                 )
 
@@ -703,7 +617,7 @@ fun LoginScreen(
                     onClick = onForgot,
                     modifier = Modifier.align(Alignment.End)
                 ) {
-                    Text(stringResource(R.string.auth_forgot_password), color = RoyalBlue)
+                    Text(stringResource(R.string.auth_forgot_password), color = MaterialTheme.colorScheme.primary)
                 }
 
                 PremiumButton(
@@ -718,7 +632,7 @@ fun LoginScreen(
                 ) {
                     Text(
                         stringResource(R.string.login_register_prompt),
-                        color = RoyalBlue
+                        color = MaterialTheme.colorScheme.primary
                     )
                 }
             }
@@ -727,7 +641,7 @@ fun LoginScreen(
 
             Text(
                 stringResource(R.string.learning_tagline),
-                color = SoftBlue
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
     }
@@ -756,7 +670,7 @@ fun RegisterScreen(
     var otpVerified by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<Int?>(null) }
 
-    LoginRegisterBackground {
+    AppBackground {
 
         Column(
             Modifier
@@ -770,7 +684,7 @@ fun RegisterScreen(
                 onClick = onBack,
                 modifier = Modifier.align(Alignment.Start)
             ) {
-                Text(stringResource(R.string.settings_back), color = Cyan)
+                Text(stringResource(R.string.settings_back), color = MaterialTheme.colorScheme.primary)
             }
 
             AppLogo(70.dp)
@@ -780,13 +694,13 @@ fun RegisterScreen(
             Text(
                 stringResource(R.string.welcome_create_account),
                 fontSize = 27.sp,
-                color = White,
+                color = MaterialTheme.colorScheme.onSurface,
                 fontWeight = FontWeight.Bold
             )
 
             Text(
                 stringResource(R.string.register_subtitle),
-                color = SoftBlue
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
 
             Spacer(Modifier.height(20.dp))
@@ -795,14 +709,14 @@ fun RegisterScreen(
 
                 Text(
                     stringResource(R.string.profile_personal_details),
-                    color = Navy,
+                    color = MaterialTheme.colorScheme.onSurface,
                     fontSize = 22.sp,
                     fontWeight = FontWeight.Bold
                 )
 
                 Text(
                     stringResource(R.string.register_details_hint),
-                    color = Muted,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     fontSize = 13.sp
                 )
 
@@ -840,7 +754,7 @@ fun RegisterScreen(
 
                 Text(
                     stringResource(R.string.register_mobile_verification),
-                    color = Navy,
+                    color = MaterialTheme.colorScheme.onSurface,
                     fontWeight = FontWeight.Bold,
                     fontSize = 17.sp
                 )
@@ -899,7 +813,7 @@ fun RegisterScreen(
                 ) {
                     Text(
                         stringResource(R.string.register_password_mismatch),
-                        color = Color.Red,
+                        color = MaterialTheme.colorScheme.error,
                         fontSize = 12.sp
                     )
                 }
@@ -937,7 +851,7 @@ fun RegisterScreen(
                     onClick = onLogin,
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text(stringResource(R.string.register_login_prompt), color = RoyalBlue)
+                    Text(stringResource(R.string.register_login_prompt), color = MaterialTheme.colorScheme.primary)
                 }
             }
 
@@ -974,14 +888,14 @@ fun ForgotPasswordScreen(onBack: () -> Unit) {
 
                 Text(
                     stringResource(R.string.auth_forgot_password),
-                    color = Navy,
+                    color = MaterialTheme.colorScheme.onSurface,
                     fontSize = 24.sp,
                     fontWeight = FontWeight.Bold
                 )
 
                 Text(
                     stringResource(R.string.reset_mobile_hint),
-                    color = Muted
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
 
                 Spacer(Modifier.height(20.dp))
@@ -1012,7 +926,7 @@ fun ForgotPasswordScreen(onBack: () -> Unit) {
                     onClick = onBack,
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text(stringResource(R.string.reset_back_to_login), color = RoyalBlue)
+                    Text(stringResource(R.string.reset_back_to_login), color = MaterialTheme.colorScheme.primary)
                 }
             }
         }
@@ -1151,12 +1065,12 @@ fun MainAppScreen(
 ) {
 
     Scaffold(
-        containerColor = Navy,
+        containerColor = MaterialTheme.colorScheme.background,
 
         bottomBar = {
 
             NavigationBar(
-                containerColor = Color(0xFF17264E)
+                containerColor = MaterialTheme.colorScheme.surfaceContainer
             ) {
 
                 val tabs = mapOf(
@@ -1189,11 +1103,11 @@ fun MainAppScreen(
                         },
 
                         colors = NavigationBarItemDefaults.colors(
-                            selectedIconColor = White,
-                            selectedTextColor = Cyan,
-                            indicatorColor = RoyalBlue,
-                            unselectedIconColor = SoftBlue,
-                            unselectedTextColor = SoftBlue
+                            selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                            selectedTextColor = MaterialTheme.colorScheme.primary,
+                            indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                            unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                            unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     )
                 }
@@ -1288,13 +1202,13 @@ fun HomeScreen(
                 Column(Modifier.weight(1f)) {
                     Text(
                         stringResource(R.string.app_name),
-                        color = Cyan,
+                        color = MaterialTheme.colorScheme.primary,
                         fontSize = 14.sp,
                         fontWeight = FontWeight.Bold
                     )
                     Text(
                         stringResource(R.string.home_greeting),
-                        color = White,
+                        color = MaterialTheme.colorScheme.onSurface,
                         fontSize = 24.sp,
                         fontWeight = FontWeight.ExtraBold
                     )
@@ -1421,7 +1335,7 @@ fun HomeScreen(
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(
             text = stringResource(R.string.home_popular_categories),
-            color = White,
+            color = MaterialTheme.colorScheme.onSurface,
             fontSize = 20.sp,
             fontWeight = FontWeight.Bold,
             modifier = Modifier.weight(1f)
@@ -1430,7 +1344,7 @@ fun HomeScreen(
         TextButton(onClick = onSeeAll) {
             Text(
                 text = stringResource(R.string.home_see_all),
-                color = Cyan
+                color = MaterialTheme.colorScheme.primary
             )
         }
     }
@@ -1469,14 +1383,14 @@ fun HomeScreen(
 
     Text(
         text = stringResource(R.string.home_more_learning),
-        color = Cyan,
+        color = MaterialTheme.colorScheme.primary,
         fontSize = 18.sp,
         fontWeight = FontWeight.Bold
     )
 
     Text(
         text = stringResource(R.string.home_discover),
-        color = SoftBlue,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
         fontSize = 13.sp
     )
 
@@ -1505,7 +1419,7 @@ fun CategoryCard(
         modifier = modifier.padding(vertical = 5.dp),
         shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(
-            containerColor = Color.White
+            containerColor = MaterialTheme.colorScheme.surface
         ),
         elevation = CardDefaults.cardElevation(5.dp)
     ) {
@@ -1528,7 +1442,7 @@ fun CategoryCard(
 
             Text(
                 stringResource(category.title),
-                color = Color.Black,
+                color = MaterialTheme.colorScheme.onSurface,
                 fontWeight = FontWeight.Bold,
                 fontSize = 13.sp
             )
@@ -1548,7 +1462,7 @@ fun CategoriesScreen(
     Box(
         Modifier
             .fillMaxSize()
-            .background(CategoryGradient)
+            .background(MaterialTheme.colorScheme.background)
     ) {
 
         Column(
@@ -1559,14 +1473,14 @@ fun CategoriesScreen(
 
             Text(
                 stringResource(R.string.categories_title),
-                color = White,
+                color = MaterialTheme.colorScheme.onSurface,
                 fontSize = 25.sp,
                 fontWeight = FontWeight.Bold
             )
 
             Text(
                 stringResource(R.string.categories_subtitle),
-                color = SoftBlue
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
 
             Spacer(Modifier.height(18.dp))
@@ -1641,7 +1555,7 @@ fun CategoryDetailScreen(
         ) {
 
             TextButton(onClick = onBack) {
-                Text(stringResource(R.string.categories_back), color = Cyan)
+                Text(stringResource(R.string.categories_back), color = MaterialTheme.colorScheme.primary)
             }
 
             Spacer(Modifier.height(20.dp))
@@ -1653,14 +1567,14 @@ fun CategoryDetailScreen(
 
             Text(
                 localizedCategoryTitle(categoryId),
-                color = White,
+                color = MaterialTheme.colorScheme.onSurface,
                 fontSize = 28.sp,
                 fontWeight = FontWeight.Bold
             )
 
             Text(
                 stringResource(category?.description ?: R.string.category_default_description),
-                color = SoftBlue
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
 
             Spacer(Modifier.height(25.dp))
@@ -1670,7 +1584,7 @@ fun CategoryDetailScreen(
             }
 
             Spacer(Modifier.height(20.dp))
-            Text(stringResource(R.string.category_demo_notice), color = Cyan, fontSize = 12.sp)
+            Text(stringResource(R.string.category_demo_notice), color = MaterialTheme.colorScheme.primary, fontSize = 12.sp)
         }
     }
 }
@@ -1688,7 +1602,7 @@ fun DetailOption(
             .padding(vertical = 6.dp),
         shape = RoundedCornerShape(15.dp),
         colors = CardDefaults.cardColors(
-            containerColor = Color.White
+            containerColor = MaterialTheme.colorScheme.surface
         )
     ) {
 
@@ -1699,14 +1613,14 @@ fun DetailOption(
 
             Text(
                 title,
-                color = Color.Black,
+                color = MaterialTheme.colorScheme.onSurface,
                 fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.weight(1f)
             )
 
             Text(
                 "→",
-                color = Color(0xFF00A8FF),
+                color = MaterialTheme.colorScheme.primary,
                 fontSize = 22.sp
             )
         }
@@ -1723,7 +1637,7 @@ fun DownloadsScreen(savedMaterials: List<String>) {
     Box(
         Modifier
             .fillMaxSize()
-            .background(DownloadGradient)
+            .background(MaterialTheme.colorScheme.background)
     ) {
 
         Column(
@@ -1734,14 +1648,14 @@ fun DownloadsScreen(savedMaterials: List<String>) {
 
             Text(
                 stringResource(R.string.profile_downloads),
-                color = Color(0xFF07133D),
+                color = MaterialTheme.colorScheme.onSurface,
                 fontSize = 26.sp,
                 fontWeight = FontWeight.Bold
             )
 
             Text(
                 stringResource(R.string.downloads_subtitle),
-                color = Color(0xFF173B24),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 fontSize = 14.sp
             )
 
@@ -1751,7 +1665,7 @@ fun DownloadsScreen(savedMaterials: List<String>) {
 
                 Text(
                     stringResource(R.string.downloads_empty),
-                    color = Color(0xFF063B20),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     fontSize = 13.sp
                 )
 
@@ -1772,7 +1686,7 @@ fun DownloadsScreen(savedMaterials: List<String>) {
 
                 Text(
                     stringResource(R.string.downloads_demo_notice),
-                    color = Color(0xFF173B24),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     fontSize = 12.sp
                 )
             }
@@ -1786,12 +1700,13 @@ fun DownloadsScreen(savedMaterials: List<String>) {
 
 @Composable
 fun SettingsScreen(
+    darkMode: Boolean,
+    onDarkModeChange: (Boolean) -> Unit,
     onOpenPage: (String) -> Unit,
     onBack: () -> Unit,
     onLogout: () -> Unit
 ) {
 
-    var darkMode by rememberSaveable { mutableStateOf(true) }
     var notifications by rememberSaveable { mutableStateOf(true) }
     val locales = AppCompatDelegate.getApplicationLocales()
     val language = locales[0]?.language ?: ConfigurationCompat.getLocales(LocalConfiguration.current)[0]?.language
@@ -1807,19 +1722,19 @@ fun SettingsScreen(
         ) {
 
             TextButton(onClick = onBack) {
-                Text(stringResource(R.string.settings_back), color = Cyan)
+                Text(stringResource(R.string.settings_back), color = MaterialTheme.colorScheme.primary)
             }
 
             Text(
                 stringResource(R.string.settings_title),
-                color = White,
+                color = MaterialTheme.colorScheme.onSurface,
                 fontSize = 27.sp,
                 fontWeight = FontWeight.Bold
             )
 
             Text(
                 stringResource(R.string.settings_description),
-                color = SoftBlue
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
 
             Spacer(Modifier.height(25.dp))
@@ -1827,10 +1742,9 @@ fun SettingsScreen(
             SettingRow(
                 stringResource(R.string.settings_dark_mode),
                 stringResource(R.string.settings_dark_mode_description),
-                darkMode
-            ) {
-                darkMode = it
-            }
+                darkMode,
+                onDarkModeChange
+            )
 
             SettingRow(
                 stringResource(R.string.profile_notifications),
@@ -1844,7 +1758,7 @@ fun SettingsScreen(
 
             Text(
                 stringResource(R.string.settings_language),
-                color = White,
+                color = MaterialTheme.colorScheme.onSurface,
                 fontSize = 18.sp,
                 fontWeight = FontWeight.Bold
             )
@@ -1893,10 +1807,10 @@ private fun LanguageOption(language: String, label: Int, selectedLanguage: Strin
         RadioButton(
             selected = selected,
             onClick = null,
-            colors = RadioButtonDefaults.colors(selectedColor = Cyan, unselectedColor = White)
+            colors = RadioButtonDefaults.colors(selectedColor = MaterialTheme.colorScheme.primary, unselectedColor = MaterialTheme.colorScheme.onSurfaceVariant)
         )
         Spacer(Modifier.width(8.dp))
-        Text(stringResource(label), color = White)
+        Text(stringResource(label), color = MaterialTheme.colorScheme.onSurface)
     }
 }
 
@@ -1913,7 +1827,7 @@ fun SettingRow(
             .fillMaxWidth()
             .padding(vertical = 7.dp)
             .background(
-                Color(0xFF25477F),
+                MaterialTheme.colorScheme.surfaceContainerHigh,
                 RoundedCornerShape(15.dp)
             )
             .padding(15.dp),
@@ -1924,24 +1838,20 @@ fun SettingRow(
 
             Text(
                 title,
-                color = White,
+                color = MaterialTheme.colorScheme.onSurface,
                 fontWeight = FontWeight.Bold
             )
 
             Text(
                 subtitle,
-                color = SoftBlue,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 fontSize = 11.sp
             )
         }
 
         Switch(
             checked = checked,
-            onCheckedChange = onChange,
-            colors = SwitchDefaults.colors(
-                checkedThumbColor = White,
-                checkedTrackColor = RoyalBlue
-            )
+            onCheckedChange = onChange
         )
     }
 }
@@ -1962,12 +1872,12 @@ fun NotificationsScreen(onBack: () -> Unit) {
         ) {
 
             TextButton(onClick = onBack) {
-                Text(stringResource(R.string.settings_back), color = Cyan)
+                Text(stringResource(R.string.settings_back), color = MaterialTheme.colorScheme.primary)
             }
 
             Text(
                 stringResource(R.string.notifications_title),
-                color = White,
+                color = MaterialTheme.colorScheme.onSurface,
                 fontSize = 27.sp,
                 fontWeight = FontWeight.Bold
             )
@@ -1984,7 +1894,7 @@ fun NotificationsScreen(onBack: () -> Unit) {
 
             Text(
                 stringResource(R.string.notifications_caught_up),
-                color = Cyan
+                color = MaterialTheme.colorScheme.primary
             )
         }
     }
@@ -2014,7 +1924,7 @@ fun DisableAccountScreen(
 
             Text(
                 stringResource(R.string.disable_account_title),
-                color = White,
+                color = MaterialTheme.colorScheme.onSurface,
                 fontSize = 26.sp,
                 fontWeight = FontWeight.Bold
             )
@@ -2023,7 +1933,7 @@ fun DisableAccountScreen(
 
             Text(
                 stringResource(R.string.disable_account_question),
-                color = SoftBlue
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
 
             Spacer(Modifier.height(25.dp))
@@ -2034,7 +1944,7 @@ fun DisableAccountScreen(
             )
 
             TextButton(onClick = onBack) {
-                Text(stringResource(R.string.action_cancel), color = Cyan)
+                Text(stringResource(R.string.action_cancel), color = MaterialTheme.colorScheme.primary)
             }
         }
     }
@@ -2091,10 +2001,10 @@ fun HelpSupportScreen(onBack: () -> Unit) {
     var sent by remember { mutableStateOf(false) }
     AppBackground {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp)) {
-            TextButton(onClick = onBack) { Text(stringResource(R.string.settings_back), color = Cyan) }
-            Text(stringResource(R.string.profile_help_support), color = White, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+            TextButton(onClick = onBack) { Text(stringResource(R.string.settings_back), color = MaterialTheme.colorScheme.primary) }
+            Text(stringResource(R.string.profile_help_support), color = MaterialTheme.colorScheme.onSurface, fontSize = 26.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(15.dp))
-            Text(stringResource(R.string.support_faq), color = Cyan, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            Text(stringResource(R.string.support_faq), color = MaterialTheme.colorScheme.primary, fontSize = 18.sp, fontWeight = FontWeight.Bold)
             val questionsAndAnswers = listOf(
                 R.string.support_learning_question to R.string.support_learning_answer,
                 R.string.support_test_question to R.string.support_test_answer,
@@ -2104,19 +2014,19 @@ fun HelpSupportScreen(onBack: () -> Unit) {
             questionsAndAnswers.forEach { (question, answer) ->
                 Card(
                     Modifier.fillMaxWidth().padding(vertical = 5.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color(0xFF25477F))
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)
                 ) {
                     Column(Modifier.padding(14.dp)) {
-                        Text(stringResource(question), color = White, fontWeight = FontWeight.Bold)
-                        Text(stringResource(answer), color = SoftBlue, fontSize = 13.sp)
+                        Text(stringResource(question), color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
+                        Text(stringResource(answer), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
                     }
                 }
             }
-            Spacer(Modifier.height(18.dp)); Text(stringResource(R.string.support_send_message), color = White, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(18.dp)); Text(stringResource(R.string.support_send_message), color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
             PremiumField(subject, { subject = it }, stringResource(R.string.support_subject)); Spacer(Modifier.height(10.dp))
             PremiumField(message, { message = it }, stringResource(R.string.support_message))
             Spacer(Modifier.height(12.dp)); PremiumButton(stringResource(R.string.support_submit), { sent = subject.isNotBlank() && message.isNotBlank() })
-            if (sent) Text(stringResource(R.string.support_demo_notice), color = Cyan, fontSize = 12.sp)
+            if (sent) Text(stringResource(R.string.support_demo_notice), color = MaterialTheme.colorScheme.primary, fontSize = 12.sp)
         }
     }
 }
@@ -2139,15 +2049,15 @@ fun LegalInfoScreen(@StringRes title: Int, onBack: () -> Unit) {
     }
     AppBackground {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp)) {
-            TextButton(onClick = onBack) { Text(stringResource(R.string.settings_back), color = Cyan) }
-            Text(stringResource(title), color = White, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+            TextButton(onClick = onBack) { Text(stringResource(R.string.settings_back), color = MaterialTheme.colorScheme.primary) }
+            Text(stringResource(title), color = MaterialTheme.colorScheme.onSurface, fontSize = 26.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(18.dp))
             paragraphs.forEach { paragraph ->
-                Card(Modifier.fillMaxWidth().padding(vertical = 6.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFF25477F))) {
-                    Text(stringResource(paragraph), Modifier.padding(16.dp), color = White, fontSize = 14.sp)
+                Card(Modifier.fillMaxWidth().padding(vertical = 6.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)) {
+                    Text(stringResource(paragraph), Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurface, fontSize = 14.sp)
                 }
             }
-            if (title != R.string.settings_about) Text(stringResource(R.string.legal_draft_notice), color = Orange, fontSize = 12.sp)
+            if (title != R.string.settings_about) Text(stringResource(R.string.legal_draft_notice), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
         }
     }
 }
@@ -2188,13 +2098,13 @@ fun CategoryFeatureScreen(category: String, feature: String, completedLessons: M
     var lastSavedMaterial by remember(category, feature) { mutableStateOf<Int?>(null) }
     AppBackground {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp)) {
-            TextButton(onClick = onBack) { Text(stringResource(R.string.category_back, categoryTitle), color = Cyan) }
-            Text(categoryTitle, color = Cyan, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-            Text(stringResource(categoryFeatures.getValue(feature)), color = White, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+            TextButton(onClick = onBack) { Text(stringResource(R.string.category_back, categoryTitle), color = MaterialTheme.colorScheme.primary) }
+            Text(categoryTitle, color = MaterialTheme.colorScheme.primary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+            Text(stringResource(categoryFeatures.getValue(feature)), color = MaterialTheme.colorScheme.onSurface, fontSize = 25.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(14.dp))
             when (feature) {
                 "Start Learning" -> {
-                    Text(stringResource(R.string.lesson_choose), color = SoftBlue)
+                    Text(stringResource(R.string.lesson_choose), color = MaterialTheme.colorScheme.onSurfaceVariant)
                     sampleLessons.forEach { (lessonId, label) ->
                         val lessonTitle = stringResource(label)
                         val title = if ("$category|$lessonId" in completedLessons) {
@@ -2207,18 +2117,18 @@ fun CategoryFeatureScreen(category: String, feature: String, completedLessons: M
                     openedLesson?.let { lessonId ->
                         Card(
                             Modifier.fillMaxWidth().padding(top = 10.dp),
-                            colors = CardDefaults.cardColors(containerColor = Color(0xFF25477F))
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)
                         ) {
                             Column(Modifier.padding(16.dp)) {
                                 Text(
                                     stringResource(sampleLessons.getValue(lessonId)),
-                                    color = White,
+                                    color = MaterialTheme.colorScheme.onSurface,
                                     fontSize = 18.sp,
                                     fontWeight = FontWeight.Bold
                                 )
                                 Text(
                                     stringResource(R.string.lesson_demo_body, categoryTitle),
-                                    color = SoftBlue
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                                 Spacer(Modifier.height(12.dp))
                                 PremiumButton(
@@ -2231,20 +2141,20 @@ fun CategoryFeatureScreen(category: String, feature: String, completedLessons: M
                             }
                         }
                     }
-                    if (lessonCompleted) Text(stringResource(R.string.lesson_completed), color = Cyan)
+                    if (lessonCompleted) Text(stringResource(R.string.lesson_completed), color = MaterialTheme.colorScheme.primary)
                 }
 
                 "Practice Test" -> {
-                    Text(stringResource(R.string.quiz_summary, questions.size), color = SoftBlue)
+                    Text(stringResource(R.string.quiz_summary, questions.size), color = MaterialTheme.colorScheme.onSurfaceVariant)
                     questions.forEachIndexed { index, q ->
                         Card(
                             Modifier.fillMaxWidth().padding(vertical = 7.dp),
-                            colors = CardDefaults.cardColors(containerColor = Color(0xFF25477F))
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)
                         ) {
                             Column(Modifier.padding(14.dp)) {
                                 Text(
                                     stringResource(R.string.quiz_question_number, index + 1, q.first),
-                                    color = White,
+                                    color = MaterialTheme.colorScheme.onSurface,
                                     fontWeight = FontWeight.Bold
                                 )
                                 q.second.forEachIndexed { optionIndex, option ->
@@ -2257,11 +2167,11 @@ fun CategoryFeatureScreen(category: String, feature: String, completedLessons: M
                                                         .also { it[index] = optionIndex }
                                             },
                                             colors = RadioButtonDefaults.colors(
-                                                selectedColor = Cyan,
-                                                unselectedColor = White
+                                                selectedColor = MaterialTheme.colorScheme.primary,
+                                                unselectedColor = MaterialTheme.colorScheme.onSurfaceVariant
                                             )
                                         )
-                                        Text(option, color = White, fontSize = 13.sp)
+                                        Text(option, color = MaterialTheme.colorScheme.onSurface, fontSize = 13.sp)
                                     }
                                 }
                             }
@@ -2282,7 +2192,7 @@ fun CategoryFeatureScreen(category: String, feature: String, completedLessons: M
                     )
                     if (submitted) Text(
                         stringResource(R.string.quiz_score, quizScores[category] ?: 0, questions.size),
-                        color = Cyan,
+                        color = MaterialTheme.colorScheme.primary,
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Bold
                     )
@@ -2298,11 +2208,11 @@ fun CategoryFeatureScreen(category: String, feature: String, completedLessons: M
                     }
                     Text(
                         stringResource(R.string.materials_demo_notice),
-                        color = SoftBlue,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         fontSize = 12.sp
                     )
                     lastSavedMaterial?.let { label ->
-                        Text(stringResource(R.string.material_saved, stringResource(label)), color = Cyan)
+                        Text(stringResource(R.string.material_saved, stringResource(label)), color = MaterialTheme.colorScheme.primary)
                     }
                 }
 
@@ -2314,20 +2224,20 @@ fun CategoryFeatureScreen(category: String, feature: String, completedLessons: M
                     ).forEachIndexed { i, qa ->
                         Card(
                             Modifier.fillMaxWidth().padding(vertical = 6.dp),
-                            colors = CardDefaults.cardColors(containerColor = Color(0xFF25477F))
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)
                         ) {
                             Column(Modifier.padding(15.dp)) {
                                 Text(
                                     stringResource(R.string.quiz_question_number, i + 1, qa.first),
-                                    color = White,
+                                    color = MaterialTheme.colorScheme.onSurface,
                                     fontWeight = FontWeight.Bold
-                                ); Text(stringResource(R.string.previous_answer, qa.second), color = SoftBlue, fontSize = 13.sp)
+                                ); Text(stringResource(R.string.previous_answer, qa.second), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
                             }
                         }
                     }
                     Text(
                         stringResource(R.string.previous_questions_demo_notice),
-                        color = Orange,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         fontSize = 12.sp
                     )
                 }
@@ -2337,23 +2247,23 @@ fun CategoryFeatureScreen(category: String, feature: String, completedLessons: M
                     val score = quizScores[category]
                     Text(
                         stringResource(R.string.progress_lessons, done, sampleLessons.size),
-                        color = White,
+                        color = MaterialTheme.colorScheme.onSurface,
                         fontSize = 18.sp
                     )
                     LinearProgressIndicator(
                         progress = { done.toFloat() / sampleLessons.size },
                         modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
-                        color = Cyan
+                        color = MaterialTheme.colorScheme.primary
                     )
                     val scoreLabel = if (score == null) {
                         stringResource(R.string.progress_no_score)
                     } else {
                         stringResource(R.string.progress_score_fraction, score, questions.size)
                     }
-                    Text(stringResource(R.string.progress_score, scoreLabel), color = SoftBlue)
+                    Text(stringResource(R.string.progress_score, scoreLabel), color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text(
                         stringResource(R.string.progress_demo_notice),
-                        color = Orange,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         fontSize = 12.sp
                     )
                 }
@@ -2361,7 +2271,7 @@ fun CategoryFeatureScreen(category: String, feature: String, completedLessons: M
             Spacer(Modifier.height(20.dp))
             Text(
                 stringResource(R.string.category_demo_content, categoryTitle),
-                color = SoftBlue,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 fontSize = 11.sp
             )
         }
