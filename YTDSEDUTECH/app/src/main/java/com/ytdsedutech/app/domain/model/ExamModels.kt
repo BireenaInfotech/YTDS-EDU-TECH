@@ -6,7 +6,9 @@ data class ExamTestSummary(
     val id: String,
     val title: String,
     val question_count: Int,
-    val time_limit_seconds: Int
+    val time_limit_seconds: Int,
+    /** Book Test only: set when the book has a cover image. */
+    val cover_version: Long? = null
 )
 
 data class ExamQuestion(

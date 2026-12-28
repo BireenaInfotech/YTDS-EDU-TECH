@@ -333,3 +333,11 @@ def test_student_can_pick_any_of_many_tests(client):
         assert attempt["test_id"] == test_id
         r = client.post(f"/api/exam-test/attempts/{attempt['attempt_id']}/submit", json={"answers": {"1": "B"}}, headers=AUTH)
         assert r.status_code == 200 and r.json()["score"] == 1
+
+
+def test_doubled_hindi_marks_are_cleaned():
+    from exam_test.pdf_parser import clean_extracted_text
+
+    # Seen from PyMuPDF on a real Hindi PDF: anusvara printed twice.
+    assert clean_extracted_text("त्र्यंंबकेश्वर") == "त्र्यंबकेश्वर"
+    assert clean_extracted_text("हँँसना, प्रातःः") == "हँसना, प्रातः"

@@ -6,6 +6,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import kotlinx.coroutines.delay
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.background
@@ -229,6 +230,27 @@ fun YTDSApp() {
         page = if (loggedIn) "Home" else "Welcome"
     }
 
+    // Phone Back button: go to the same page as the on-screen "← Back".
+    // On Home / Welcome / Splash it is not handled, so Android closes the app
+    // as usual. Screens with their own BackHandler (Exam/Book practice) are
+    // composed later, so theirs takes priority.
+    val backTarget: String? = when (page) {
+        "Login", "Register" -> "Welcome"
+        "Categories", "Downloads", "Profile", "Notifications" -> "Home"
+        "Settings", "PersonalDetails", "EditProfile", "HelpSupport",
+        "PrivacyPolicy", "TermsConditions", "DisableAccount" -> "Profile"
+        "AboutApp" -> "Settings"
+        "Detail" -> "Categories"
+        "CategoryFeature" -> "Detail"
+        else -> null
+    }
+    BackHandler(enabled = backTarget != null) {
+        val target = backTarget ?: return@BackHandler
+        if (page == "EditProfile") authViewModel.clearProfileError()
+        if (target in listOf("Home", "Categories", "Downloads", "Profile")) selectedTab = target
+        page = target
+    }
+
     when (page) {
 
         "Splash" -> SplashScreen()
@@ -318,6 +340,9 @@ fun YTDSApp() {
         "CategoryFeature" -> if (selectedCategory == "Exam Test" && selectedFeature == "Practice Test") {
             // Only Exam Test -> Practice Test uses the real backend tests.
             ExamPracticeScreen(onBack = { page = "Detail" })
+        } else if (selectedCategory == "Book Test" && selectedFeature == "Practice Test") {
+            // Book Test -> Practice Test: AI questions from the chosen book.
+            BookPracticeScreen(onBack = { page = "Detail" })
         } else {
             CategoryFeatureScreen(
                 category = selectedCategory,

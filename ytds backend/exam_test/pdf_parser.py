@@ -23,9 +23,10 @@ ANSWER_RE = re.compile(
     re.IGNORECASE,
 )
 DEVANAGARI_RE = re.compile(r"[\u0900-\u097F]")
-# The same vowel sign twice in a row ("क्याा") never occurs in real Hindi; some
-# PDF extractors emit it for one glyph.
-DOUBLED_MATRA_RE = re.compile(r"([\u093E-\u094C])\1+")
+# The same vowel sign or mark twice in a row ("क्याा", "त्र्यंंबक") never occurs
+# in real Hindi; some PDF extractors emit it for one glyph. Covers the vowel
+# signs and chandrabindu / anusvara / visarga / nukta.
+DOUBLED_MATRA_RE = re.compile(r"([\u0901-\u0903\u093C\u093E-\u094C])\1+")
 # A vowel sign at the start of a word ("िकसी" for "किसी") means the extractor
 # returned glyphs in visual order: the text is scrambled.
 WORD_START_MATRA_RE = re.compile(r"(?:^|[^\u0900-\u097F])[\u093E-\u094C\u0901-\u0903\u093C]", re.MULTILINE)

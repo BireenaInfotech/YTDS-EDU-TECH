@@ -433,3 +433,28 @@ Rules enforced by the server:
 
 Both return 503 if `EXAM_ADMIN_API_KEY` is not set. Never put that key in the
 Android app or in browser code.
+
+---
+
+## Book Test → Practice Test (`/api/book-test`)
+
+AI-generated MCQs (Groq) from books uploaded by the admin. Run
+`book_test_setup.sql` once in Supabase, and set `GROQ_API_KEY` in `.env`.
+Responses use the same shapes as Exam Test.
+
+### Student endpoints (header `Authorization: Bearer <access_token>`)
+
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/api/book-test/books` | Published books: `[{id, title, question_count, time_limit_seconds, cover_version}]`. `cover_version` is null if the book has no cover. |
+| GET | `/api/book-test/books/{book_id}/cover` | Poster, or first PDF page if there is no poster; 404 if none. To set a poster, publish an image in the Admin Panel in category "Book Test" with the same title as the book. |
+| POST | `/api/book-test/books/{book_id}/attempts?lang=hi\|en` | `201` attempt (30 MCQs, 30 min, no answers). May take up to ~1 min if the AI has to write new questions. Max 10 starts per student per 10 min (429). |
+| POST | `/api/book-test/attempts/{attempt_id}/submit` | `{"answers": {"1": "B"}}` → result with score and review. Same rules as Exam Test (owner only, one submit, 30 s grace). |
+
+### Admin endpoints (header `X-Admin-Key`, server-to-server only)
+
+| Method | Path | Purpose |
+|---|---|---|
+| POST | `/api/book-test/books` | `multipart/form-data`: `title`, `file` (PDF or text, ≤ 50 MB), optional `id`, `publish`. Extracts and stores the book text. Scanned/garbled books are saved unpublished (`needs_review`). |
+| POST | `/api/book-test/books/{book_id}/generate?lang=hi\|en&count=40` | Pre-generate questions so students don't wait. |
+| POST | `/api/book-test/admin/sync` | Import published "Book Test" materials from `ADMIN_API_URL/api/materials`, and hide synced books no longer published there. Returns `{synced, skipped, unpublished, needs_review}`. |
