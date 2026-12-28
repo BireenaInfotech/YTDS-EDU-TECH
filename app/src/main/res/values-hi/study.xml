@@ -1,0 +1,18 @@
+<resources>
+    <string name="study_hi">नमस्ते, %1$s 👋</string>
+    <string name="study_today">आज आप क्या सीखेंगे?</string>
+    <string name="study_challenge">अपना ज्ञान परखें</string>
+    <string name="study_start">क्विज़ शुरू करें</string>
+    <string name="study_continue">पढ़ाई जारी रखें</string>
+    <string name="study_all">सभी</string>
+    <string name="study_subjects">विषय</string>
+    <string name="study_exams">परीक्षा की तैयारी</string>
+    <string name="study_resources">सामग्री</string>
+    <string name="study_pdf">पीडीएफ</string>
+    <string name="study_images">चित्र</string>
+    <string name="study_notes">नोट्स</string>
+    <string name="study_latest">नई सामग्री</string>
+    <string name="study_no_files">इस फ़िल्टर में कोई फ़ाइल नहीं मिली।</string>
+    <string name="auth_show">दिखाएँ</string>
+    <string name="auth_hide">छिपाएँ</string>
+</resources>
