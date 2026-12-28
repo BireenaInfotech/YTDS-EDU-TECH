@@ -3,6 +3,8 @@ package com.ytdsedutech.app
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -22,6 +24,7 @@ import com.ytdsedutech.app.domain.model.ExamResult
 import com.ytdsedutech.app.domain.model.ExamTestSummary
 import com.ytdsedutech.app.ui.viewmodel.ExamUiState
 import com.ytdsedutech.app.ui.viewmodel.ExamViewModel
+import com.ytdsedutech.app.ui.viewmodel.PracticeKind
 
 private val ExCyan = Color(0xFF27D9FF)
 private val ExSoftBlue = Color(0xFFB8CEFF)
@@ -31,17 +34,29 @@ private val ExRed = Color(0xFFFF6B6B)
 private val ExAmber = Color(0xFFFFC857)
 private val OPTION_KEYS = listOf("A", "B", "C", "D")
 
+/** Exam Test -> Practice Test, backed by /api/exam-test. */
+@Composable
+fun ExamPracticeScreen(onBack: () -> Unit) = PracticeTestScreen(PracticeKind.EXAM, "Exam Test", onBack)
+
+/** Book Test -> Practice Test: AI questions from a book, backed by /api/book-test. */
+@Composable
+fun BookPracticeScreen(onBack: () -> Unit) = PracticeTestScreen(PracticeKind.BOOK, "Book Test", onBack)
+
 /**
- * Exam Test -> Practice Test, backed by /api/exam-test on the backend.
- * Only this category's Practice Test uses it; other categories keep their
- * sample quiz.
+ * Shared Practice Test screen. Only Exam Test and Book Test use it; other
+ * categories keep their sample quiz.
  */
 @Composable
-fun ExamPracticeScreen(onBack: () -> Unit) {
+private fun PracticeTestScreen(kind: PracticeKind, category: String, onBack: () -> Unit) {
     val context = LocalContext.current
-    val vm: ExamViewModel = viewModel {
-        ExamViewModel(RetrofitClient.apiService, AuthRepository(RetrofitClient.apiService, context.applicationContext))
+    val vm: ExamViewModel = viewModel(key = "practice-${kind.name}") {
+        ExamViewModel(
+            RetrofitClient.apiService,
+            AuthRepository(RetrofitClient.apiService, context.applicationContext),
+            kind
+        )
     }
+    val starting by vm.starting.collectAsStateWithLifecycle()
     val state by vm.state.collectAsStateWithLifecycle()
     val lang by vm.lang.collectAsStateWithLifecycle()
     val busy by vm.busy.collectAsStateWithLifecycle()
@@ -64,9 +79,9 @@ fun ExamPracticeScreen(onBack: () -> Unit) {
     AppBackground {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp)) {
             TextButton(onClick = goBack) {
-                Text(if (state is ExamUiState.Finished) "← Back to tests" else "← Back to Exam Test", color = ExCyan)
+                Text(if (state is ExamUiState.Finished) "← Back to tests" else "← Back to $category", color = ExCyan)
             }
-            Text("Exam Test", color = ExCyan, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+            Text(category, color = ExCyan, fontSize = 14.sp, fontWeight = FontWeight.Bold)
             Text("Practice Test", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(14.dp))
 
@@ -81,7 +96,9 @@ fun ExamPracticeScreen(onBack: () -> Unit) {
                     if (!s.sessionExpired) PremiumButton("TRY AGAIN", { vm.loadTests() })
                 }
 
-                is ExamUiState.TestList -> TestListContent(s.tests, lang, busy, message, vm::setLang, vm::start)
+                is ExamUiState.TestList ->
+                    if (kind == PracticeKind.BOOK) BookListContent(s.tests, starting, message) { book, l -> vm.start(book, l) }
+                    else TestListContent(s.tests, lang, busy, message, vm::setLang) { vm.start(it) }
 
                 is ExamUiState.InExam -> {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -94,6 +111,7 @@ fun ExamPracticeScreen(onBack: () -> Unit) {
                         )
                     }
                     Text("Answered ${s.answers.size} / ${s.attempt.questions.size}", color = ExSoftBlue, fontSize = 13.sp)
+                    if (kind == PracticeKind.BOOK) AiNote()
                     s.attempt.questions.forEach { q ->
                         QuestionCard(q, s.answers[q.number], enabled = !s.submitting && s.remainingSeconds > 0) {
                             vm.choose(q.number, it)
@@ -111,7 +129,10 @@ fun ExamPracticeScreen(onBack: () -> Unit) {
                     }
                 }
 
-                is ExamUiState.Finished -> ResultContent(s.result) { vm.backToList() }
+                is ExamUiState.Finished -> {
+                    if (kind == PracticeKind.BOOK) AiNote()
+                    ResultContent(s.result) { vm.backToList() }
+                }
             }
             Spacer(Modifier.height(20.dp))
         }
@@ -191,6 +212,64 @@ private fun TestListContent(
 }
 
 @Composable
+private fun BookListContent(
+    books: List<ExamTestSummary>,
+    starting: Pair<String, String>?,
+    message: String?,
+    onGenerate: (ExamTestSummary, String) -> Unit
+) {
+    Text("Choose a book, then the language for your test.", color = ExSoftBlue)
+    message?.let { Text(it, color = ExAmber, modifier = Modifier.padding(vertical = 6.dp)) }
+    if (books.isEmpty()) {
+        Text(
+            "No books yet. Books uploaded from the Admin Panel will appear here.",
+            color = ExSoftBlue,
+            modifier = Modifier.padding(vertical = 16.dp)
+        )
+    }
+    books.forEach { book ->
+        Card(
+            Modifier.fillMaxWidth().padding(vertical = 7.dp),
+            colors = CardDefaults.cardColors(containerColor = ExCard)
+        ) {
+            Column(Modifier.padding(16.dp)) {
+                Text("📘 ${book.title}", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                Text(
+                    "${book.question_count} MCQs • ${(book.time_limit_seconds + 59) / 60} min",
+                    color = ExSoftBlue,
+                    fontSize = 13.sp
+                )
+                Spacer(Modifier.height(10.dp))
+                if (starting?.first == book.id) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        CircularProgressIndicator(color = ExCyan, modifier = Modifier.size(22.dp), strokeWidth = 3.dp)
+                        Text(
+                            "  Generating questions from this book… this can take up to a minute.",
+                            color = ExCyan,
+                            fontSize = 13.sp
+                        )
+                    }
+                } else {
+                    PremiumButton("GENERATE IN HINDI", { onGenerate(book, "hi") }, enabled = starting == null)
+                    Spacer(Modifier.height(8.dp))
+                    PremiumButton("GENERATE IN ENGLISH", { onGenerate(book, "en") }, enabled = starting == null)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AiNote() {
+    Text(
+        "ℹ Questions are AI-generated from the book and may contain mistakes.",
+        color = ExAmber,
+        fontSize = 12.sp,
+        modifier = Modifier.padding(vertical = 4.dp)
+    )
+}
+
+@Composable
 private fun QuestionCard(q: ExamQuestion, selected: String?, enabled: Boolean, onSelect: (String) -> Unit) {
     Card(
         Modifier.fillMaxWidth().padding(vertical = 7.dp),
@@ -199,10 +278,23 @@ private fun QuestionCard(q: ExamQuestion, selected: String?, enabled: Boolean, o
         Column(Modifier.padding(14.dp)) {
             Text("Q${q.number}. ${q.text}", color = Color.White, fontWeight = FontWeight.Bold)
             OPTION_KEYS.forEach { key ->
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                // The whole row is tappable (not only the small radio circle), so
+                // tapping the option text selects it too.
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .selectable(
+                            selected = selected == key,
+                            enabled = enabled,
+                            role = Role.RadioButton,
+                            onClick = { onSelect(key) }
+                        ),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     RadioButton(
                         selected = selected == key,
-                        onClick = { onSelect(key) },
+                        onClick = null,
                         enabled = enabled,
                         colors = RadioButtonDefaults.colors(
                             selectedColor = ExCyan,
@@ -211,7 +303,12 @@ private fun QuestionCard(q: ExamQuestion, selected: String?, enabled: Boolean, o
                             disabledUnselectedColor = ExSoftBlue
                         )
                     )
-                    Text("$key. ${q.options[key].orEmpty()}", color = Color.White, fontSize = 13.sp)
+                    Text(
+                        "$key. ${q.options[key].orEmpty()}",
+                        color = Color.White,
+                        fontSize = 13.sp,
+                        modifier = Modifier.padding(start = 8.dp)
+                    )
                 }
             }
         }

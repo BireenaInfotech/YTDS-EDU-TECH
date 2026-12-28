@@ -307,7 +307,7 @@ def _safe_file_url(base: str, file_url: str) -> Optional[str]:
     return full
 
 
-def _download(http: httpx.Client, url: str) -> Optional[bytes]:
+def _download(http: httpx.Client, url: str, max_bytes: int = MAX_FILE_BYTES) -> Optional[bytes]:
     try:
         with http.stream("GET", url) as resp:
             if resp.status_code != 200:
@@ -315,7 +315,7 @@ def _download(http: httpx.Client, url: str) -> Optional[bytes]:
             chunks, size = [], 0
             for chunk in resp.iter_bytes():
                 size += len(chunk)
-                if size > MAX_FILE_BYTES:
+                if size > max_bytes:
                     logger.warning("Exam file too large, skipped: %s", url)
                     return None
                 chunks.append(chunk)

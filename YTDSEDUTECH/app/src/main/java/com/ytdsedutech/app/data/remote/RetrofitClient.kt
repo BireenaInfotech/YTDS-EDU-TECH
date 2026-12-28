@@ -24,6 +24,15 @@ object RetrofitClient {
             .connectTimeout(30, TimeUnit.SECONDS)
             .readTimeout(30, TimeUnit.SECONDS)
             .writeTimeout(30, TimeUnit.SECONDS)
+            // Starting a Book Test may wait for the AI to write questions.
+            .addInterceptor { chain ->
+                val path = chain.request().url.encodedPath
+                if (path.contains("/api/book-test/books/") && path.endsWith("/attempts")) {
+                    chain.withReadTimeout(120, TimeUnit.SECONDS).proceed(chain.request())
+                } else {
+                    chain.proceed(chain.request())
+                }
+            }
 
         // Request bodies contain passwords and OTPs, responses contain tokens:
         // log them only in debug builds, and never log the Authorization header.

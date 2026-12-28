@@ -30,13 +30,18 @@ sealed interface ExamUiState {
     data class Failed(val message: String, val sessionExpired: Boolean = false) : ExamUiState
 }
 
+/** Which Practice Test this is: Exam Test (admin tests) or Book Test (AI questions from a book). */
+enum class PracticeKind { EXAM, BOOK }
+
 /**
- * Exam Test -> Practice Test. The backend keeps the answer key and the clock;
- * the countdown here is only for display and for auto-submitting at 0.
+ * Exam Test / Book Test -> Practice Test. The backend keeps the answer key
+ * and the clock; the countdown here is only for display and for
+ * auto-submitting at 0.
  */
 class ExamViewModel(
     private val api: ApiService,
-    private val auth: AuthRepository
+    private val auth: AuthRepository,
+    private val kind: PracticeKind = PracticeKind.EXAM
 ) : ViewModel() {
 
     private val _state = MutableStateFlow<ExamUiState>(ExamUiState.Loading)
@@ -48,6 +53,10 @@ class ExamViewModel(
 
     private val _busy = MutableStateFlow(false)
     val busy: StateFlow<Boolean> = _busy.asStateFlow()
+
+    /** (test id, language) being started, to show which button is loading. */
+    private val _starting = MutableStateFlow<Pair<String, String>?>(null)
+    val starting: StateFlow<Pair<String, String>?> = _starting.asStateFlow()
 
     private val _message = MutableStateFlow<String?>(null)
     val message: StateFlow<String?> = _message.asStateFlow()
@@ -68,19 +77,28 @@ class ExamViewModel(
         _message.value = null
         _state.value = ExamUiState.Loading
         viewModelScope.launch {
-            _state.value = when (val r = auth.withAuth { api.getExamTests(it) }) {
+            val result = auth.withAuth {
+                if (kind == PracticeKind.BOOK) api.getBooks(it) else api.getExamTests(it)
+            }
+            _state.value = when (val r = result) {
                 is ApiResult.Success -> ExamUiState.TestList(r.data)
                 is ApiResult.Error -> ExamUiState.Failed(r.message, r.code == 401)
             }
         }
     }
 
-    fun start(test: ExamTestSummary) {
+    fun start(test: ExamTestSummary, lang: String = _lang.value) {
         if (_busy.value) return
+        setLang(lang)
         _busy.value = true
+        _starting.value = test.id to lang
         _message.value = null
         viewModelScope.launch {
-            when (val r = auth.withAuth { api.startExamAttempt(it, test.id, _lang.value) }) {
+            val result = auth.withAuth {
+                if (kind == PracticeKind.BOOK) api.startBookAttempt(it, test.id, lang)
+                else api.startExamAttempt(it, test.id, lang)
+            }
+            when (val r = result) {
                 is ApiResult.Success -> {
                     val attempt = r.data
                     _state.value = ExamUiState.InExam(attempt, remainingSeconds = attempt.remaining_seconds)
@@ -92,6 +110,7 @@ class ExamViewModel(
                 }
             }
             _busy.value = false
+            _starting.value = null
         }
     }
 
@@ -109,7 +128,11 @@ class ExamViewModel(
         _state.value = s.copy(submitting = true, error = null)
         viewModelScope.launch {
             val request = SubmitAnswersRequest(s.answers.mapKeys { it.key.toString() })
-            when (val r = auth.withAuth { api.submitExamAttempt(it, s.attempt.attempt_id, _lang.value, request) }) {
+            val result = auth.withAuth {
+                if (kind == PracticeKind.BOOK) api.submitBookAttempt(it, s.attempt.attempt_id, _lang.value, request)
+                else api.submitExamAttempt(it, s.attempt.attempt_id, _lang.value, request)
+            }
+            when (val r = result) {
                 is ApiResult.Success -> {
                     timerJob?.cancel()
                     _state.value = ExamUiState.Finished(r.data)
