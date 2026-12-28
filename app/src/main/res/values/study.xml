@@ -13,4 +13,6 @@
     <string name="study_notes">Notes</string>
     <string name="study_latest">Latest resources</string>
     <string name="study_no_files">No files match this filter.</string>
+    <string name="auth_show">Show</string>
+    <string name="auth_hide">Hide</string>
 </resources>

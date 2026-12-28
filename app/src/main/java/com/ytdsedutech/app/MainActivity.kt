@@ -1,5 +1,4 @@
 package com.ytdsedutech.app
-import androidx.compose.animation.core.tween
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.imageResource
 import androidx.compose.ui.graphics.ImageBitmap
@@ -9,7 +8,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.runtime.LaunchedEffect
 import kotlinx.coroutines.delay
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.graphicsLayer
 import android.os.Bundle
 import android.content.Context
 import androidx.core.view.WindowCompat
@@ -33,7 +31,6 @@ import androidx.core.os.ConfigurationCompat
 import androidx.core.os.LocaleListCompat
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
-import androidx.compose.animation.core.*
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -206,7 +203,7 @@ fun YTDSApp(darkMode: Boolean, onDarkModeChange: (Boolean) -> Unit) {
 
     LaunchedEffect(Unit) {
         if (page == "Splash") {
-            delay(2500)
+            delay(1200)
             resetTo("Welcome")
         }
     }
@@ -339,164 +336,6 @@ fun YTDSApp(darkMode: Boolean, onDarkModeChange: (Boolean) -> Unit) {
 }
 
 // --------------------------------------------------
-// SPLASH SCREEN
-// --------------------------------------------------
-
-@Composable
-fun SplashScreen() {
-
-    val infinite = rememberInfiniteTransition(label = "splash")
-
-    val alpha by infinite.animateFloat(
-        initialValue = 0.5f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(1000),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "logoAlpha"
-    )
-
-    AppBackground {
-
-        Column(
-            Modifier.fillMaxSize(),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
-        ) {
-
-            Box(
-                Modifier.graphicsLayer { this.alpha = alpha },
-                contentAlignment = Alignment.Center
-            ) {
-                AppLogo(105.dp)
-            }
-
-            Spacer(Modifier.height(25.dp))
-
-            Text(
-                stringResource(R.string.app_name),
-                color = MaterialTheme.colorScheme.onSurface,
-                fontSize = 28.sp,
-                fontWeight = FontWeight.ExtraBold
-            )
-
-            Text(
-                stringResource(R.string.app_mission),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Bold
-            )
-
-            Spacer(Modifier.height(38.dp))
-
-            CircularProgressIndicator(
-                color = MaterialTheme.colorScheme.primary,
-                strokeWidth = 3.dp,
-                modifier = Modifier.size(30.dp)
-            )
-
-            Spacer(Modifier.height(15.dp))
-
-            Text(
-                stringResource(R.string.splash_loading),
-                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f),
-                fontSize = 12.sp
-            )
-        }
-    }
-}
-
-// --------------------------------------------------
-// WELCOME SCREEN
-// --------------------------------------------------
-
-@Composable
-fun WelcomeScreen(
-    onLogin: () -> Unit,
-    onRegister: () -> Unit
-) {
-    AppBackground {
-
-        Column(
-            Modifier
-                .fillMaxSize()
-                .padding(28.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
-        ) {
-
-            AppLogo(100.dp)
-
-            Spacer(Modifier.height(24.dp))
-
-            Text(
-                stringResource(R.string.app_name),
-                color = MaterialTheme.colorScheme.onSurface,
-                fontSize = 30.sp,
-                fontWeight = FontWeight.ExtraBold
-            )
-
-            Text(
-                stringResource(R.string.app_mission),
-                color = MaterialTheme.colorScheme.primary,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Bold
-            )
-
-            Spacer(Modifier.height(35.dp))
-
-            Text(
-                stringResource(R.string.welcome_headline),
-                color = MaterialTheme.colorScheme.onSurface,
-                fontSize = 25.sp,
-                fontWeight = FontWeight.Bold
-            )
-
-            Text(
-                stringResource(R.string.learning_tagline),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                fontSize = 15.sp
-            )
-
-            Spacer(Modifier.height(55.dp))
-
-            PremiumButton(stringResource(R.string.auth_login), onLogin)
-
-            Spacer(Modifier.height(15.dp))
-
-            OutlinedButton(
-                onClick = onRegister,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(55.dp),
-                shape = RoundedCornerShape(16.dp),
-                colors = ButtonDefaults.outlinedButtonColors(
-                    contentColor = MaterialTheme.colorScheme.primary
-                ),
-                border = androidx.compose.foundation.BorderStroke(
-                    1.5.dp,
-                    MaterialTheme.colorScheme.outline
-                )
-            ) {
-                Text(
-                    stringResource(R.string.auth_create_account),
-                    fontWeight = FontWeight.Bold
-                )
-            }
-
-            Spacer(Modifier.height(45.dp))
-
-            Text(
-                stringResource(R.string.welcome_powered_by),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                fontSize = 11.sp
-            )
-        }
-    }
-}
-
-// --------------------------------------------------
 // PREMIUM INPUT FIELD
 // --------------------------------------------------
 
@@ -505,15 +344,27 @@ fun PremiumField(
     value: String,
     onValueChange: (String) -> Unit,
     label: String,
-    password: Boolean = false
+    password: Boolean = false,
+    keyboardType: androidx.compose.ui.text.input.KeyboardType = androidx.compose.ui.text.input.KeyboardType.Text,
+    isError: Boolean = false
 ) {
+    var visible by remember { mutableStateOf(false) }
     OutlinedTextField(
         value = value,
         onValueChange = onValueChange,
         label = { Text(label) },
         modifier = Modifier.fillMaxWidth(),
         singleLine = true,
-        visualTransformation = if (password)
+        isError = isError,
+        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+            keyboardType = if (password) androidx.compose.ui.text.input.KeyboardType.Password else keyboardType
+        ),
+        trailingIcon = if (password) {
+            { TextButton(onClick = { visible = !visible }) {
+                Text(stringResource(if (visible) R.string.auth_hide else R.string.auth_show))
+            } }
+        } else null,
+        visualTransformation = if (password && !visible)
             PasswordVisualTransformation()
         else androidx.compose.ui.text.input.VisualTransformation.None,
         shape = RoundedCornerShape(15.dp)
@@ -554,329 +405,6 @@ fun PremiumButton(
         shape = RoundedCornerShape(15.dp)
     ) {
         Text(title, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-    }
-}
-
-// --------------------------------------------------
-// LOGIN SCREEN
-// --------------------------------------------------
-
-@Composable
-fun LoginScreen(
-    onLogin: () -> Unit,
-    onRegister: () -> Unit,
-    onForgot: () -> Unit,
-    onBack: () -> Unit
-) {
-    var email by remember { mutableStateOf("") }
-    var password by remember { mutableStateOf("") }
-
-    AppBackground {
-
-        Column(
-            Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(22.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
-        ) {
-
-            TextButton(onClick = onBack) {
-                Text(stringResource(R.string.settings_back), color = MaterialTheme.colorScheme.primary)
-            }
-
-            AppLogo()
-
-            Spacer(Modifier.height(14.dp))
-
-            Text(
-                stringResource(R.string.app_name),
-                color = MaterialTheme.colorScheme.onSurface,
-                fontSize = 27.sp,
-                fontWeight = FontWeight.ExtraBold
-            )
-
-            Text(stringResource(R.string.auth_partner), color = MaterialTheme.colorScheme.onSurfaceVariant)
-
-            Spacer(Modifier.height(28.dp))
-
-            PremiumAuthCard {
-
-                Text(
-                    stringResource(R.string.login_welcome),
-                    color = MaterialTheme.colorScheme.onSurface,
-                    fontSize = 25.sp,
-                    fontWeight = FontWeight.Bold
-                )
-
-                Text(
-                    stringResource(R.string.login_subtitle),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontSize = 13.sp
-                )
-
-                Spacer(Modifier.height(22.dp))
-
-                PremiumField(
-                    email,
-                    { email = it },
-                    stringResource(R.string.login_identifier)
-                )
-
-                Spacer(Modifier.height(13.dp))
-
-                PremiumField(
-                    password,
-                    { password = it },
-                    stringResource(R.string.auth_password),
-                    true
-                )
-
-                TextButton(
-                    onClick = onForgot,
-                    modifier = Modifier.align(Alignment.End)
-                ) {
-                    Text(stringResource(R.string.auth_forgot_password), color = MaterialTheme.colorScheme.primary)
-                }
-
-                PremiumButton(
-                    stringResource(R.string.auth_login),
-                    onLogin,
-                    email.isNotBlank() && password.isNotBlank()
-                )
-
-                TextButton(
-                    onClick = onRegister,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text(
-                        stringResource(R.string.login_register_prompt),
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                }
-            }
-
-            Spacer(Modifier.height(20.dp))
-
-            Text(
-                stringResource(R.string.learning_tagline),
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-    }
-}
-
-// --------------------------------------------------
-// REGISTRATION SCREEN
-// --------------------------------------------------
-
-@Composable
-fun RegisterScreen(
-    onRegister: () -> Unit,
-    onLogin: () -> Unit,
-    onBack: () -> Unit
-) {
-    var name by remember { mutableStateOf("") }
-    var mobile by remember { mutableStateOf("") }
-    var email by remember { mutableStateOf("") }
-    var district by remember { mutableStateOf("") }
-    var state by remember { mutableStateOf("") }
-    var password by remember { mutableStateOf("") }
-    var confirm by remember { mutableStateOf("") }
-    var otp by remember { mutableStateOf("") }
-
-    var otpSent by remember { mutableStateOf(false) }
-    var otpVerified by remember { mutableStateOf(false) }
-    var message by remember { mutableStateOf<Int?>(null) }
-
-    AppBackground {
-
-        Column(
-            Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(20.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-
-            TextButton(
-                onClick = onBack,
-                modifier = Modifier.align(Alignment.Start)
-            ) {
-                Text(stringResource(R.string.settings_back), color = MaterialTheme.colorScheme.primary)
-            }
-
-            AppLogo(70.dp)
-
-            Spacer(Modifier.height(12.dp))
-
-            Text(
-                stringResource(R.string.welcome_create_account),
-                fontSize = 27.sp,
-                color = MaterialTheme.colorScheme.onSurface,
-                fontWeight = FontWeight.Bold
-            )
-
-            Text(
-                stringResource(R.string.register_subtitle),
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-
-            Spacer(Modifier.height(20.dp))
-
-            PremiumAuthCard {
-
-                Text(
-                    stringResource(R.string.profile_personal_details),
-                    color = MaterialTheme.colorScheme.onSurface,
-                    fontSize = 22.sp,
-                    fontWeight = FontWeight.Bold
-                )
-
-                Text(
-                    stringResource(R.string.register_details_hint),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontSize = 13.sp
-                )
-
-                Spacer(Modifier.height(17.dp))
-
-                PremiumField(name, { name = it }, stringResource(R.string.field_full_name))
-
-                Spacer(Modifier.height(11.dp))
-
-                PremiumField(mobile, {
-                    mobile = it.filter { c -> c.isDigit() }.take(10)
-                }, stringResource(R.string.field_mobile))
-
-                Spacer(Modifier.height(11.dp))
-
-                PremiumField(email, { email = it }, stringResource(R.string.field_email))
-
-                Spacer(Modifier.height(11.dp))
-
-                PremiumField(district, { district = it }, stringResource(R.string.field_district))
-
-                Spacer(Modifier.height(11.dp))
-
-                PremiumField(state, { state = it }, stringResource(R.string.field_state))
-
-                Spacer(Modifier.height(11.dp))
-
-                PremiumField(password, { password = it }, stringResource(R.string.auth_password), true)
-
-                Spacer(Modifier.height(11.dp))
-
-                PremiumField(confirm, { confirm = it }, stringResource(R.string.register_confirm_password), true)
-
-                Spacer(Modifier.height(18.dp))
-
-                Text(
-                    stringResource(R.string.register_mobile_verification),
-                    color = MaterialTheme.colorScheme.onSurface,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 17.sp
-                )
-
-                Spacer(Modifier.height(8.dp))
-
-                if (!otpSent) {
-
-                    PremiumButton(
-                        stringResource(R.string.register_send_otp),
-                        {
-                            otpSent = true
-                            message = R.string.register_demo_otp
-                        },
-                        mobile.length == 10
-                    )
-
-                } else {
-
-                    PremiumField(
-                        otp,
-                        { otp = it.filter { c -> c.isDigit() }.take(6) },
-                        stringResource(R.string.register_otp_hint)
-                    )
-
-                    Spacer(Modifier.height(10.dp))
-
-                    PremiumButton(
-                        stringResource(
-                            if (otpVerified) R.string.register_otp_verified else R.string.register_verify_otp
-                        ),
-                        {
-                            if (otp.length == 6) {
-                                otpVerified = true
-                                message = R.string.register_mobile_verified
-                            } else {
-                                message = R.string.register_invalid_otp
-                            }
-                        },
-                        !otpVerified
-                    )
-                }
-
-                message?.let { messageId ->
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        stringResource(messageId),
-                        color = if (otpVerified) Teal else RoyalBlue,
-                        fontSize = 12.sp
-                    )
-                }
-
-                if (password.isNotEmpty() &&
-                    confirm.isNotEmpty() &&
-                    password != confirm
-                ) {
-                    Text(
-                        stringResource(R.string.register_password_mismatch),
-                        color = MaterialTheme.colorScheme.error,
-                        fontSize = 12.sp
-                    )
-                }
-
-                Spacer(Modifier.height(18.dp))
-
-                PremiumButton(
-                    stringResource(R.string.auth_create_account),
-                    {
-                        message = null
-
-                        if (!android.util.Patterns.EMAIL_ADDRESS
-                                .matcher(email).matches()
-                        ) {
-                            message = R.string.register_invalid_email
-                        } else if (password.length < 6) {
-                            message = R.string.register_short_password
-                        } else if (!otpVerified) {
-                            message = R.string.register_verify_mobile
-                        } else {
-                            onRegister()
-                        }
-                    },
-                    name.isNotBlank() &&
-                            mobile.length == 10 &&
-                            email.isNotBlank() &&
-                            district.isNotBlank() &&
-                            state.isNotBlank() &&
-                            password.isNotBlank() &&
-                            password == confirm &&
-                            otpVerified
-                )
-
-                TextButton(
-                    onClick = onLogin,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text(stringResource(R.string.register_login_prompt), color = MaterialTheme.colorScheme.primary)
-                }
-            }
-
-            Spacer(Modifier.height(20.dp))
-        }
     }
 }
 

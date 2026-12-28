@@ -13,4 +13,6 @@
     <string name="study_notes">नोट्स</string>
     <string name="study_latest">नई सामग्री</string>
     <string name="study_no_files">इस फ़िल्टर में कोई फ़ाइल नहीं मिली।</string>
+    <string name="auth_show">दिखाएँ</string>
+    <string name="auth_hide">छिपाएँ</string>
 </resources>
