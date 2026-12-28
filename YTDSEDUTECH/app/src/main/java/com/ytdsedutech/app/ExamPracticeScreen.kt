@@ -36,12 +36,12 @@ import com.ytdsedutech.app.ui.viewmodel.ExamViewModel
 import com.ytdsedutech.app.ui.viewmodel.PracticeKind
 import com.ytdsedutech.app.ui.viewmodel.coverKey
 
-private val ExCyan = Color(0xFF27D9FF)
-private val ExSoftBlue = Color(0xFFB8CEFF)
-private val ExCard = Color(0xFF25477F)
+internal val ExCyan = Color(0xFF27D9FF)
+internal val ExSoftBlue = Color(0xFFB8CEFF)
+internal val ExCard = Color(0xFF25477F)
 private val ExGreen = Color(0xFF3DDC84)
-private val ExRed = Color(0xFFFF6B6B)
-private val ExAmber = Color(0xFFFFC857)
+internal val ExRed = Color(0xFFFF6B6B)
+internal val ExAmber = Color(0xFFFFC857)
 private val OPTION_KEYS = listOf("A", "B", "C", "D")
 
 /** Exam Test -> Practice Test, backed by /api/exam-test. */
@@ -52,9 +52,13 @@ fun ExamPracticeScreen(onBack: () -> Unit) = PracticeTestScreen(PracticeKind.EXA
 @Composable
 fun BookPracticeScreen(onBack: () -> Unit) = PracticeTestScreen(PracticeKind.BOOK, "Book Test", onBack)
 
+/** Current Affairs: read the published files, newest first, and take an AI test on each. */
+@Composable
+fun CurrentAffairsScreen(onBack: () -> Unit) = PracticeTestScreen(PracticeKind.CURRENT_AFFAIRS, "Current Affairs", onBack)
+
 /**
- * Shared Practice Test screen. Only Exam Test and Book Test use it; other
- * categories keep their sample quiz.
+ * Shared Practice Test screen for Exam Test, Book Test and Current Affairs;
+ * other categories keep their sample quiz.
  */
 @Composable
 private fun PracticeTestScreen(kind: PracticeKind, category: String, onBack: () -> Unit) {
@@ -63,7 +67,8 @@ private fun PracticeTestScreen(kind: PracticeKind, category: String, onBack: () 
         ExamViewModel(
             RetrofitClient.apiService,
             AuthRepository(RetrofitClient.apiService, context.applicationContext),
-            kind
+            kind,
+            context.applicationContext.cacheDir
         )
     }
     val starting by vm.starting.collectAsStateWithLifecycle()
@@ -81,11 +86,16 @@ private fun PracticeTestScreen(kind: PracticeKind, category: String, onBack: () 
     val goBack = {
         when (state) {
             is ExamUiState.InExam -> confirmQuit = true
-            is ExamUiState.Finished -> vm.backToList()
+            is ExamUiState.Finished, is ExamUiState.Reading -> vm.backToList()
             else -> onBack()
         }
     }
     BackHandler(onBack = goBack)
+
+    (state as? ExamUiState.Reading)?.let {
+        FileReader(it.title, it.file, goBack)
+        return
+    }
 
     // Each step (list, test, result) starts at the top. With one shared scroll
     // position the result opened at the last question, hiding the score.
@@ -97,7 +107,7 @@ private fun PracticeTestScreen(kind: PracticeKind, category: String, onBack: () 
                 Text(if (state is ExamUiState.Finished) "← Back to tests" else "← Back to $category", color = ExCyan)
             }
             Text(category, color = ExCyan, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-            Text("Practice Test", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+            Text(if (kind == PracticeKind.CURRENT_AFFAIRS) "Read & Test" else "Practice Test", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(14.dp))
 
             when (val s = state) {
@@ -112,8 +122,16 @@ private fun PracticeTestScreen(kind: PracticeKind, category: String, onBack: () 
                 }
 
                 is ExamUiState.TestList ->
-                    if (kind == PracticeKind.BOOK) BookListContent(s.tests, covers, starting, message) { book, l -> vm.start(book, l) }
-                    else TestListContent(s.tests, lang, busy, message, vm::setLang) { vm.start(it) }
+                    when (kind) {
+                        PracticeKind.BOOK ->
+                            BookListContent(s.tests, covers, starting, message) { book, l -> vm.start(book, l) }
+                        PracticeKind.CURRENT_AFFAIRS ->
+                            CurrentAffairsList(s.tests, covers, starting, message, vm::read) { item, l -> vm.start(item, l) }
+                        PracticeKind.EXAM ->
+                            TestListContent(s.tests, lang, busy, message, vm::setLang) { vm.start(it) }
+                    }
+
+                is ExamUiState.Reading -> Unit // shown above
 
                 is ExamUiState.InExam -> {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -126,7 +144,7 @@ private fun PracticeTestScreen(kind: PracticeKind, category: String, onBack: () 
                         )
                     }
                     Text("Answered ${s.answers.size} / ${s.attempt.questions.size}", color = ExSoftBlue, fontSize = 13.sp)
-                    if (kind == PracticeKind.BOOK) AiNote()
+                    if (kind.isAi) AiNote()
                     s.attempt.questions.forEach { q ->
                         QuestionCard(q, s.answers[q.number], enabled = !s.submitting && s.remainingSeconds > 0) {
                             vm.choose(q.number, it)
@@ -145,7 +163,7 @@ private fun PracticeTestScreen(kind: PracticeKind, category: String, onBack: () 
                 }
 
                 is ExamUiState.Finished -> {
-                    if (kind == PracticeKind.BOOK) AiNote()
+                    if (kind.isAi) AiNote()
                     ResultContent(s.result) { vm.backToList() }
                 }
             }
@@ -297,7 +315,7 @@ private fun BookListContent(
  * screen readers skip the picture.
  */
 @Composable
-private fun BookPoster(image: ImageBitmap?) {
+internal fun BookPoster(image: ImageBitmap?) {
     Box(
         Modifier.size(width = 136.dp, height = 80.dp).clip(RoundedCornerShape(6.dp)).background(Color(0xFF16305C)),
         contentAlignment = Alignment.Center

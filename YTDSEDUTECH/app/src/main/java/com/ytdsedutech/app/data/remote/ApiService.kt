@@ -68,11 +68,21 @@ interface ApiService {
     // --- Book Test -> Practice Test (AI questions generated from a book) ---
 
     @GET("api/book-test/books")
-    suspend fun getBooks(@Header("Authorization") token: String): Response<List<ExamTestSummary>>
+    suspend fun getBooks(
+        @Header("Authorization") token: String,
+        @Query("section") section: String
+    ): Response<List<ExamTestSummary>>
 
     /** Book cover as a JPEG; 404 if the book has none. */
     @GET("api/book-test/books/{bookId}/cover")
     suspend fun getBookCover(
+        @Header("Authorization") token: String,
+        @Path("bookId") bookId: String
+    ): Response<okhttp3.ResponseBody>
+
+    /** The original PDF or text of a Current Affairs item. */
+    @GET("api/book-test/books/{bookId}/file")
+    suspend fun getBookFile(
         @Header("Authorization") token: String,
         @Path("bookId") bookId: String
     ): Response<okhttp3.ResponseBody>

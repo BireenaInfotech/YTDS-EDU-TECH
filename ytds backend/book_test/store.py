@@ -20,8 +20,10 @@ import os
 import random
 import threading
 from collections import Counter
+from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional, Sequence, Tuple
+from urllib.parse import urljoin, urlparse
 from uuid import uuid4
 
 import httpx
@@ -69,6 +71,35 @@ TOP_UP_CALLS = 2  # together about one test's worth, so a retake gets new questi
 # use them, but marked with this chunk_idx and never given to new attempts.
 RETIRED_CHUNK_IDX = -1
 
+
+@dataclass(frozen=True)
+class Section:
+    """An app category whose tests are generated from uploaded files."""
+
+    category: str  # name in the Admin Panel
+    id_prefix: str  # tells the sections apart in book_sources
+    questions: int
+    seconds: int
+    readable: bool  # students can open the file, so it is listed even if no test can be made from it
+
+
+SECTIONS = {
+    "book": Section("Book Test", "", QUESTIONS_PER_TEST, TIME_LIMIT_SECONDS, False),
+    "current-affairs": Section(
+        "Current Affairs", "ca-", _env_int("CURRENT_AFFAIRS_QUESTIONS_PER_TEST", 30),
+        _env_int("CURRENT_AFFAIRS_TIME_LIMIT_SECONDS", 1800), True),
+}
+_SECTION_BY_CATEGORY = {s.category: s for s in SECTIONS.values()}
+IST = timezone(timedelta(hours=5, minutes=30))
+
+
+def section_of(book_id: str) -> Section:
+    for section in SECTIONS.values():
+        if section.id_prefix and book_id.startswith(section.id_prefix):
+            return section
+    return SECTIONS["book"]
+
+
 # One generation at a time per (book, language) in this process, so twenty
 # students opening the same new book do not trigger twenty AI calls.
 _pool_locks: Dict[Tuple[str, str], threading.Lock] = {}
@@ -87,6 +118,8 @@ def _now() -> datetime:
 class BookSummary(ExamTestSummary):
     # Set when GET /books/{id}/cover has an image; changes when the image may have.
     cover_version: Optional[int] = None
+    published_on: Optional[str] = None  # YYYY-MM-DD, Indian time
+    can_test: bool = True  # False: the file can only be read (a scanned PDF)
 
 
 def _title_key(title: Any) -> str:
@@ -176,28 +209,31 @@ class BookService:
         finally:
             lock.release()
 
-    def _pick_questions(self, pool: List[Dict[str, Any]], seen: set) -> List[Dict[str, Any]]:
+    def _pick_questions(self, pool: List[Dict[str, Any]], seen: set, count: int) -> List[Dict[str, Any]]:
         """Random questions, ones this student has not had before first."""
         fresh = [q for q in pool if q["id"] not in seen]
         old = [q for q in pool if q["id"] in seen]
-        picked = random.sample(fresh, min(QUESTIONS_PER_TEST, len(fresh)))
-        picked += random.sample(old, min(QUESTIONS_PER_TEST - len(picked), len(old)))
+        picked = random.sample(fresh, min(count, len(fresh)))
+        picked += random.sample(old, min(count - len(picked), len(old)))
         return sorted(picked, key=lambda q: (q["chunk_idx"], q["id"]))
 
     # --- student endpoints -------------------------------------------------
 
-    def list_books(self) -> List[BookSummary]:
+    def list_books(self, section_name: str = "book") -> List[BookSummary]:
+        section = SECTIONS[section_name]
         covers = self._cover_versions() or {}
         return [
             BookSummary(
                 id=b["id"],
                 title=b["title"],
-                question_count=QUESTIONS_PER_TEST,
-                time_limit_seconds=TIME_LIMIT_SECONDS,
+                question_count=section.questions,
+                time_limit_seconds=section.seconds,
                 cover_version=covers.get(b["id"]),
+                published_on=_parse_ts(b["created_at"]).astimezone(IST).date().isoformat() if b.get("created_at") else None,
+                can_test=(b.get("chunk_count") or 0) > 0,
             )
             for b in self._published_books()
-            if (b.get("chunk_count") or 0) > 0
+            if section_of(b["id"]) is section and (section.readable or (b.get("chunk_count") or 0) > 0)
         ]
 
     def get_cover(self, book_id: str) -> bytes:
@@ -207,17 +243,36 @@ class BookService:
             raise HTTPException(404, "This book has no cover image.")
         return image
 
+    def get_file(self, book_id: str, admin_api_url: str, http: Optional[httpx.Client] = None) -> Tuple[bytes, str]:
+        """The original file, fetched from the Admin Panel, and its type."""
+        book = self._get_book(book_id)
+        if not book or not book.get("is_published") or not book.get("source_file_url") or not section_of(book_id).readable:
+            raise HTTPException(404, "File not found.")
+        # Only the path is taken from the database: the host is always the configured one.
+        url = urljoin(admin_api_url.rstrip("/") + "/", urlparse(book["source_file_url"]).path) if admin_api_url else None
+        own = http is None
+        http = http or httpx.Client(timeout=20.0, follow_redirects=False)
+        try:
+            content = _download(http, url, MAX_BOOK_BYTES) if url else None
+        finally:
+            if own:
+                http.close()
+        if content is None:
+            raise HTTPException(503, "This file cannot be opened right now. Please try again later.")
+        return content, "application/pdf" if content.startswith(b"%PDF-") else "text/plain; charset=utf-8"
+
     def start_attempt(self, book_id: str, user_id: str, lang: str, http=None) -> ExamAttemptOut:
         book = self._get_book(book_id)
         if not book or not book.get("is_published") or not (book.get("chunk_count") or 0):
             raise HTTPException(404, "Book not found.")
 
-        pool = self.ensure_pool(book_id, lang, QUESTIONS_PER_TEST, MAX_CALLS_PER_START, http=http)
+        section = section_of(book_id)
+        pool = self.ensure_pool(book_id, lang, section.questions, MAX_CALLS_PER_START, http=http)
         if len(pool) < MIN_QUESTIONS:
             raise HTTPException(503, "Could not create enough questions from this book right now. Please try again.")
 
         # A fresh random set each attempt, shown in book order.
-        picked = self._pick_questions(pool, self._seen_question_ids(book_id, user_id))
+        picked = self._pick_questions(pool, self._seen_question_ids(book_id, user_id), section.questions)
         attempt_id = str(uuid4())
         self._insert_attempt({
             "id": attempt_id,
@@ -233,8 +288,8 @@ class BookService:
             attempt_id=attempt_id,
             test_id=book_id,
             title=book["title"],
-            time_limit_seconds=TIME_LIMIT_SECONDS,
-            remaining_seconds=TIME_LIMIT_SECONDS,
+            time_limit_seconds=section.seconds,
+            remaining_seconds=section.seconds,
             questions=[
                 ExamQuestionOut(number=n, text=q["text"], options=q["options"])
                 for n, q in enumerate(picked, start=1)
@@ -249,7 +304,8 @@ class BookService:
             raise HTTPException(409, "This test has already been submitted.")
 
         now = _now()
-        deadline = _parse_ts(attempt["started_at"]) + timedelta(seconds=TIME_LIMIT_SECONDS + SUBMIT_GRACE_SECONDS)
+        deadline = _parse_ts(attempt["started_at"]) + timedelta(
+            seconds=section_of(attempt["book_id"]).seconds + SUBMIT_GRACE_SECONDS)
         timed_out = now > deadline
 
         ids = list(attempt.get("question_ids") or [])
@@ -307,7 +363,7 @@ class BookService:
             "id": book_id or str(uuid4()),
             "title": title[:200],
             "source_file_url": source_url,
-            "is_published": publish and not needs_review,
+            "is_published": publish and (not needs_review or section_of(book_id or "").readable),
             "needs_review": needs_review,
             "chunk_count": len(chunks),
             "updated_at": updated_at or int(_now().timestamp() * 1000),
@@ -331,11 +387,11 @@ class BookService:
         return {"book_id": book_id, "lang": lang, "added": len(pool) - before, "pool_size": len(pool)}
 
     def sync_from_admin(self, admin_api_url: str, http: Optional[httpx.Client] = None) -> Dict[str, Any]:
-        """Import published "Book Test" materials from the Admin Panel, and hide
-        synced books that are no longer published there.
+        """Import published files of every section (Book Test, Current
+        Affairs) from the Admin Panel, and hide synced books that are no longer published there.
 
-        An image in the "Book Test" category is not a book: it is the poster
-        of the book with the same title."""
+        An image is not a book: it is the poster of the book with the same
+        title in the same category."""
         base = admin_api_url.rstrip("/")
         own = http is None
         http = http or httpx.Client(timeout=60.0, follow_redirects=False)
@@ -352,15 +408,17 @@ class BookService:
             known = self._book_meta()
             live = set()
             books: List[Tuple[str, Dict[str, Any]]] = []
-            posters: Dict[str, Dict[str, Any]] = {}
+            posters: Dict[Tuple[str, str], Dict[str, Any]] = {}
             for item in materials:
-                if not isinstance(item, dict) or item.get("category") != "Book Test" or not item.get("published"):
+                if not isinstance(item, dict) or not item.get("published"):
                     continue
-                book_id = str(item.get("id") or "").strip()
-                if not book_id:
+                section = _SECTION_BY_CATEGORY.get(str(item.get("category")))
+                material_id = str(item.get("id") or "").strip()
+                if not section or not material_id:
                     continue
+                book_id = section.id_prefix + material_id
                 if str((item.get("file") or {}).get("type") or "").startswith("image/"):
-                    posters.setdefault(_title_key(item.get("title")), item)  # newest first
+                    posters.setdefault((section.category, _title_key(item.get("title"))), item)  # newest first
                     continue
                 live.add(book_id)
                 updated_at = int(item.get("updated") or 0)
@@ -395,14 +453,14 @@ class BookService:
         return {"synced": synced, "skipped": skipped, "unpublished": unpublished, "needs_review": review}
 
     def _sync_covers(self, http: httpx.Client, base: str, books: List[Tuple[str, Dict[str, Any]]],
-                     posters: Dict[str, Dict[str, Any]]) -> None:
+                     posters: Dict[Tuple[str, str], Dict[str, Any]]) -> None:
         """Give each book its poster, or its first PDF page if it has none.
         Only downloads something when the stored cover is not the right one."""
         have = self._cover_versions()
         if have is None:
             return
         for book_id, item in books:
-            poster = posters.get(_title_key(item.get("title")))
+            poster = posters.get((str(item.get("category")), _title_key(item.get("title"))))
             source = poster or item
             version = int(source.get("updated") or 0)
             if have.get(book_id) == version or (book_id, version) in self._no_cover:
@@ -441,11 +499,11 @@ class SupabaseBookStore(BookService):
                 return rows
 
     def _published_books(self):
-        return (self.db.table("book_sources").select("id, title, chunk_count, is_published, updated_at")
+        return (self.db.table("book_sources").select("id, title, chunk_count, is_published, updated_at, created_at")
                 .eq("is_published", True).order("created_at", desc=True).execute().data or [])
 
     def _get_book(self, book_id):
-        rows = (self.db.table("book_sources").select("id, title, chunk_count, is_published")
+        rows = (self.db.table("book_sources").select("id, title, chunk_count, is_published, source_file_url")
                 .eq("id", book_id).limit(1).execute().data)
         return rows[0] if rows else None
 
@@ -627,7 +685,9 @@ class InMemoryBookStore(BookService):
     def _save_book(self, book_row, chunks):
         old = self.books.get(book_row["id"])
         self._order += 1
-        self.books[book_row["id"]] = dict(book_row, _order=old["_order"] if old else self._order)
+        self.books[book_row["id"]] = dict(
+            book_row, _order=old["_order"] if old else self._order,
+            created_at=old["created_at"] if old else _now().isoformat())
         self.chunks[book_row["id"]] = list(chunks)
         for q in self.questions:
             if q["book_id"] == book_row["id"] and q["chunk_idx"] != RETIRED_CHUNK_IDX:

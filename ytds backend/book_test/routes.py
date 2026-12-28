@@ -20,7 +20,7 @@ from app.rate_limiting import InMemoryRateLimiter
 from exam_test.models import ExamAttemptOut, ExamResultOut, SubmitAnswersIn
 from exam_test.routes import AttemptId, get_student_id, require_admin
 
-from .store import MAX_BOOK_BYTES, BookService, BookSummary, SupabaseBookStore
+from .store import MAX_BOOK_BYTES, SECTIONS, BookService, BookSummary, SupabaseBookStore, section_of
 
 router = APIRouter(prefix="/api/book-test", tags=["Book Test"])
 
@@ -67,14 +67,21 @@ class BookSyncOut(BaseModel):
 
 
 @router.get("/books", response_model=List[BookSummary])
-def list_books(store: Store, _student: StudentId):
-    return store.list_books()
+def list_books(store: Store, _student: StudentId, section: Literal["book", "current-affairs"] = Query("book")):
+    return store.list_books(section)
 
 
 @router.get("/books/{book_id}/cover", response_class=Response)
 def book_cover(book_id: BookId, store: Store, _student: StudentId):
     """The book's cover (first PDF page) as a JPEG."""
     return Response(store.get_cover(book_id), media_type="image/jpeg")
+
+
+@router.get("/books/{book_id}/file", response_class=Response)
+def book_file(book_id: BookId, store: Store, _student: StudentId):
+    """The original PDF or text, for sections students can read (Current Affairs)."""
+    content, media_type = store.get_file(book_id, os.environ.get("ADMIN_API_URL", "").strip())
+    return Response(content, media_type=media_type, headers={"X-Content-Type-Options": "nosniff"})
 
 
 @router.post("/books/{book_id}/attempts", response_model=ExamAttemptOut, status_code=201)
@@ -111,6 +118,8 @@ async def upload_book(
     book_id: Annotated[Optional[str], Form(alias="id", max_length=100, pattern=r"^[A-Za-z0-9_\-]+$")] = None,
     publish: Annotated[bool, Form()] = True,
 ):
+    if book_id and section_of(book_id) is not SECTIONS["book"]:
+        raise HTTPException(422, "This id is reserved for files synced from the Admin Panel.")
     data = bytearray()
     while chunk := await file.read(1024 * 1024):
         data.extend(chunk)
