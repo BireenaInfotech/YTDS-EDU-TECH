@@ -132,16 +132,44 @@ internal fun PublishedMaterials(category: String) {
         }
     }
 
-    TextButton(onClick = { refresh++ }, enabled = !loading) { Text(stringResource(R.string.api_materials_refresh)) }
-    message?.let { Text(stringResource(it)) }
-    materials.forEach { material ->
-        Card(modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp)) {
-            Column(Modifier.padding(14.dp)) {
-                Text(material.title, style = MaterialTheme.typography.titleMedium)
-                Text(material.fileName, style = MaterialTheme.typography.bodySmall)
-                TextButton(onClick = { opened = material }) { Text(stringResource(R.string.api_materials_open)) }
+    var filter by remember(category) { mutableIntStateOf(0) }
+    Spacer(Modifier.height(12.dp))
+    StudyFilters(listOf(R.string.study_all, R.string.study_pdf, R.string.study_images, R.string.study_notes), filter) { filter = it }
+    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+        Text(stringResource(R.string.study_latest), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onSurface)
+        TextButton(onClick = { refresh++ }, enabled = !loading) { Text(stringResource(R.string.api_materials_refresh)) }
+    }
+    val visible = materials.filter {
+        when (filter) {
+            1 -> it.mimeType == "application/pdf"
+            2 -> it.mimeType.startsWith("image/")
+            3 -> it.mimeType.startsWith("text/")
+            else -> true
+        }
+    }
+    if (visible.isEmpty()) Text(stringResource(message ?: R.string.study_no_files), color = MaterialTheme.colorScheme.onSurfaceVariant)
+    visible.forEach { material ->
+        Surface(onClick = { opened = material }, color = MaterialTheme.colorScheme.background) {
+            Row(Modifier.fillMaxWidth().padding(vertical = 14.dp),
+                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                val icon = when {
+                    material.mimeType.startsWith("image/") -> 11
+                    material.mimeType.startsWith("text/") -> 9
+                    else -> 2
+                }
+                Surface(shape = MaterialTheme.shapes.medium, color = androidx.compose.ui.graphics.Color.White) {
+                    StudyArt(icon, Modifier.size(46.dp))
+                }
+                Column(Modifier.weight(1f)) {
+                    Text(material.title, style = MaterialTheme.typography.titleMedium)
+                    Text(material.fileName, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Text(stringResource(R.string.api_materials_open), color = MaterialTheme.colorScheme.primary)
             }
         }
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
     }
     opened?.let { MaterialFileDialog(it) { opened = null } }
 }

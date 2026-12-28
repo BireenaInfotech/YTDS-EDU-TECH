@@ -1,6 +1,8 @@
 package com.ytdsedutech.app
 import androidx.compose.animation.core.tween
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.imageResource
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.foundation.Image
 import androidx.compose.ui.draw.clip
@@ -94,13 +96,16 @@ class MainActivity : AppCompatActivity() {
                 }
             }
             YTDSEDUTECHTheme(darkTheme = darkMode) {
-                YTDSApp(
-                    darkMode = darkMode,
-                    onDarkModeChange = { enabled ->
-                        darkMode = enabled
-                        appearance.edit().putBoolean("dark_mode", enabled).apply()
-                    }
-                )
+                val sheet = remember { lazy { ImageBitmap.imageResource(resources, R.drawable.study_icons) } }
+                CompositionLocalProvider(LocalStudySheet provides sheet) {
+                    YTDSApp(
+                        darkMode = darkMode,
+                        onDarkModeChange = { enabled ->
+                            darkMode = enabled
+                            appearance.edit().putBoolean("dark_mode", enabled).apply()
+                        }
+                    )
+                }
             }
         }
     }
@@ -236,6 +241,14 @@ fun YTDSApp(darkMode: Boolean, onDarkModeChange: (Boolean) -> Unit) {
 
             MainAppScreen(
                 selectedTab = page,
+                recentCategory = selectedCategory,
+                completed = completedLessons,
+                openFeature = { id, feature ->
+                    selectedCategory = id
+                    selectedFeature = feature
+                    navigateTo("Detail")
+                    navigateTo("CategoryFeature")
+                },
                 onTabChange = { tab ->
                     if (tab != page) {
                         backStack = if (tab == "Home") arrayListOf("Home") else arrayListOf("Home", tab)
@@ -1062,6 +1075,9 @@ val learningCategories = listOf(
 @Composable
 fun MainAppScreen(
     selectedTab: String,
+    recentCategory: String,
+    completed: List<String>,
+    openFeature: (String, String) -> Unit,
     onTabChange: (String) -> Unit,
     onOpenPage: (String) -> Unit,
     onOpenProfilePage: (String) -> Unit,
@@ -1077,7 +1093,7 @@ fun MainAppScreen(
         bottomBar = {
 
             NavigationBar(
-                containerColor = MaterialTheme.colorScheme.surfaceContainer
+                containerColor = MaterialTheme.colorScheme.surface
             ) {
 
                 val tabs = listOf(
@@ -1119,6 +1135,11 @@ fun MainAppScreen(
             when (selectedTab) {
 
                 "Home" -> HomeScreen(
+                    name = onProfileName,
+                    recent = recentCategory,
+                    completed = completed,
+                    lessonCount = sampleLessons.size,
+                    openFeature = openFeature,
                     onOpenCategory = onOpenCategory,
                     onNotifications = {
                         onOpenPage("Notifications")
@@ -1154,109 +1175,6 @@ fun MainAppScreen(
     }
 }
 
-// --------------------------------------------------
-// CATEGORY CARD
-// --------------------------------------------------
-
-@Composable
-fun CategoryCard(
-    category: LearningCategory,
-    modifier: Modifier = Modifier,
-    onClick: () -> Unit
-) {
-    val colors = MaterialTheme.colorScheme
-    OutlinedCard(
-        onClick = onClick,
-        modifier = modifier,
-        shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.outlinedCardColors(containerColor = colors.surface),
-        border = BorderStroke(1.dp, colors.outlineVariant)
-    ) {
-        Column(
-            Modifier.fillMaxWidth().padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            Row(
-                Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Box(
-                    Modifier.size(42.dp).background(
-                        category.color.copy(alpha = 0.14f),
-                        RoundedCornerShape(12.dp)
-                    ),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(category.icon, fontSize = 20.sp, modifier = Modifier.clearAndSetSemantics {})
-                }
-                Icon(
-                    painterResource(R.drawable.ic_profile_next), null,
-                    Modifier.size(18.dp), tint = colors.onSurfaceVariant
-                )
-            }
-            Text(
-                stringResource(category.title),
-                style = MaterialTheme.typography.titleSmall,
-                color = colors.onSurface,
-                fontWeight = FontWeight.SemiBold
-            )
-        }
-    }
-}
-
-// --------------------------------------------------
-// ALL CATEGORIES
-// --------------------------------------------------
-
-@Composable
-fun CategoriesScreen(
-    onOpenCategory: (String) -> Unit
-) {
-
-    Box(
-        Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-    ) {
-
-        Column(
-            Modifier
-                .fillMaxSize()
-                .padding(17.dp)
-        ) {
-
-            Text(
-                stringResource(R.string.categories_title),
-                color = MaterialTheme.colorScheme.onSurface,
-                fontSize = 25.sp,
-                fontWeight = FontWeight.Bold
-            )
-
-            Text(
-                stringResource(R.string.categories_subtitle),
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-
-            Spacer(Modifier.height(18.dp))
-
-            LazyVerticalGrid(
-                columns = GridCells.Fixed(2),
-                contentPadding = PaddingValues(bottom = 15.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalArrangement = Arrangement.spacedBy(7.dp)
-            ) {
-
-                items(learningCategories) { category ->
-
-                    CategoryCard(category) {
-                        onOpenCategory(category.id)
-                    }
-                }
-            }
-        }
-    }
-}
 // --------------------------------------------------
 // CATEGORY DETAIL
 // --------------------------------------------------
@@ -1304,7 +1222,7 @@ fun CategoryDetailScreen(
 
         Column(
             Modifier
-                .fillMaxSize()
+                .fillMaxSize().safeDrawingPadding()
                 .verticalScroll(rememberScrollState())
                 .padding(20.dp)
         ) {
@@ -1315,18 +1233,8 @@ fun CategoryDetailScreen(
 
             Spacer(Modifier.height(20.dp))
 
-            Text(
-                category?.icon ?: "📚",
-                fontSize = 55.sp
-            )
-
-            Text(
-                localizedCategoryTitle(categoryId),
-                color = MaterialTheme.colorScheme.onSurface,
-                fontSize = 28.sp,
-                fontWeight = FontWeight.Bold
-            )
-
+            StudyBanner(categoryId, localizedCategoryTitle(categoryId))
+            Spacer(Modifier.height(16.dp))
             Text(
                 stringResource(category?.description ?: R.string.category_default_description),
                 color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -1339,7 +1247,7 @@ fun CategoryDetailScreen(
             }
 
             Spacer(Modifier.height(20.dp))
-            Text(stringResource(R.string.category_demo_notice), color = MaterialTheme.colorScheme.primary, fontSize = 12.sp)
+
         }
     }
 }
@@ -1851,8 +1759,13 @@ fun CategoryFeatureScreen(category: String, feature: String, completedLessons: M
     var openedLesson by remember(category, feature) { mutableStateOf<String?>(null) }
     var lessonCompleted by remember(category, feature) { mutableStateOf(false) }
     AppBackground {
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp)) {
+        Column(Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
             TextButton(onClick = onBack) { Text(stringResource(R.string.category_back, categoryTitle), color = MaterialTheme.colorScheme.primary) }
+            if (feature == "Study Materials") {
+                StudyBanner(category, stringResource(R.string.feature_study_materials))
+                PublishedMaterials(category)
+                return@Column
+            }
             Text(categoryTitle, color = MaterialTheme.colorScheme.primary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
             Text(stringResource(categoryFeatures.getValue(feature)), color = MaterialTheme.colorScheme.onSurface, fontSize = 25.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(14.dp))
@@ -1952,9 +1865,7 @@ fun CategoryFeatureScreen(category: String, feature: String, completedLessons: M
                     )
                 }
 
-                "Study Materials" -> {
-                    PublishedMaterials(category)
-                }
+
 
                 "Previous Questions" -> {
                     listOf(
