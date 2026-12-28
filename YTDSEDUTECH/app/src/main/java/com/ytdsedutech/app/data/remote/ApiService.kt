@@ -70,6 +70,13 @@ interface ApiService {
     @GET("api/book-test/books")
     suspend fun getBooks(@Header("Authorization") token: String): Response<List<ExamTestSummary>>
 
+    /** Book cover as a JPEG; 404 if the book has none. */
+    @GET("api/book-test/books/{bookId}/cover")
+    suspend fun getBookCover(
+        @Header("Authorization") token: String,
+        @Path("bookId") bookId: String
+    ): Response<okhttp3.ResponseBody>
+
     /** Can take up to a minute when the AI has to write new questions. */
     @POST("api/book-test/books/{bookId}/attempts")
     suspend fun startBookAttempt(

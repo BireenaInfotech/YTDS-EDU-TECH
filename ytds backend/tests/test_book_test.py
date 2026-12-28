@@ -159,20 +159,21 @@ def test_student_endpoints_require_login(client):
 def test_full_flow_english(client, store, groq):
     _upload(client)
     books = client.get("/api/book-test/books", headers=AUTH).json()
-    assert books == [{"id": "river-book", "title": "Rivers of India", "question_count": 20, "time_limit_seconds": 1800}]
+    assert books == [{"id": "river-book", "title": "Rivers of India", "question_count": 30, "time_limit_seconds": 1800,
+                      "cover_version": None}]
 
     attempt = _start(client)
-    assert attempt["remaining_seconds"] == 1800 and len(attempt["questions"]) == 20
-    assert [q["number"] for q in attempt["questions"]] == list(range(1, 21))
+    assert attempt["remaining_seconds"] == 1800 and len(attempt["questions"]) == 30
+    assert [q["number"] for q in attempt["questions"]] == list(range(1, 31))
     assert "correct_option" not in json.dumps(attempt)
     assert all("Question" in q["text"] for q in attempt["questions"])
-    assert len(store.questions) >= 20  # broken AI questions were dropped, valid ones saved
+    assert len(store.questions) >= 30  # broken AI questions were dropped, valid ones saved
 
     answers = {str(n): "B" for n in range(1, 11)} | {str(n): "A" for n in range(11, 16)}
     r = client.post(f"/api/book-test/attempts/{attempt['attempt_id']}/submit", json={"answers": answers}, headers=AUTH)
     res = r.json()
     assert r.status_code == 200
-    assert (res["score"], res["correct"], res["wrong"], res["unanswered"]) == (10, 10, 5, 5)
+    assert (res["score"], res["correct"], res["wrong"], res["unanswered"]) == (10, 10, 5, 15)
     assert res["title"] == "Rivers of India" and res["questions"][0]["correct_option"] == "B"
 
     again = client.post(f"/api/book-test/attempts/{attempt['attempt_id']}/submit", json={"answers": answers}, headers=AUTH)
@@ -281,10 +282,10 @@ def test_chunking_never_drops_the_end_of_the_book():
 
 
 def test_broken_json_from_groq_is_salvaged(client, monkeypatch):
-    """Real Groq once returned 25 questions with one garbled in the middle
+    """Real Groq once returned a list of questions with one garbled in the middle
     (400 json_validate_failed): the good questions must still be used."""
     good = [{"excerpt": 1, "question": f"Question {i}: which valley does river {i} flow through?",
-             "options": {"A": "V1", "B": "V2", "C": "V3", "D": "V4"}, "answer": "A"} for i in range(24)]
+             "options": {"A": "V1", "B": "V2", "C": "V3", "D": "V4"}, "answer": "A"} for i in range(40)]
     text = json.dumps({"questions": good})
     broken = text[: len(text) // 2] + '{"excerpt":1,"question" "missing colon"},' + text[len(text) // 2:]
 
@@ -294,7 +295,7 @@ def test_broken_json_from_groq_is_salvaged(client, monkeypatch):
     monkeypatch.setattr(generator, "_new_client", lambda: httpx.Client(transport=httpx.MockTransport(groq_400)))
     _upload(client)
     attempt = _start(client)
-    assert len(attempt["questions"]) == 20
+    assert len(attempt["questions"]) == 30
 
 
 def test_second_try_when_first_answer_is_useless(client, monkeypatch, groq):
@@ -308,7 +309,7 @@ def test_second_try_when_first_answer_is_useless(client, monkeypatch, groq):
 
     monkeypatch.setattr(generator, "_new_client", lambda: httpx.Client(transport=httpx.MockTransport(flaky)))
     _upload(client)
-    assert len(_start(client)["questions"]) == 20
+    assert len(_start(client)["questions"]) == 30
     assert calls["n"] >= 2
 
 
@@ -323,3 +324,183 @@ def test_questions_pointing_at_the_excerpt_are_dropped():
     hi = {"questions": [dict(base, question="गद्यांश के अनुसार गंगा कितनी लंबी है?"),
                         dict(base, question="गंगा नदी की लंबाई कितनी है?")]}
     assert [q["text"] for q in validate_questions(hi, "hi", [0])] == ["गंगा नदी की लंबाई कितनी है?"]
+
+
+# --- whole-book coverage, updates, sync and covers ---------------------------------
+
+BIG_BOOK = "\n\n".join(
+    f"Chapter {n}. " + " ".join(f"Fact {n}.{i}: the river number {n} flows through valley {i} and feeds a lake." for i in range(1, 36))
+    for n in range(1, 31)
+).encode()
+
+
+def _question_ids(store, attempt):
+    return set(store.attempts[attempt["attempt_id"]]["question_ids"])
+
+
+def test_repeat_tests_bring_new_questions_from_the_rest_of_the_book(client, store):
+    _upload(client, content=BIG_BOOK)
+    parts = len(store.chunks["river-book"])
+    assert parts >= 25
+    first, second = _start(client), _start(client)
+    assert not _question_ids(store, first) & _question_ids(store, second)
+    for user in range(4):  # several students, because of the per-student start limit
+        client.current["user"] = f"student-{user}"
+        for _ in range(4):
+            _start(client)
+    assert {q["chunk_idx"] for q in store.questions} == set(range(parts))
+    assert len(store.questions) <= parts * 5 + 25  # growth stops
+
+
+def test_background_top_up_failure_does_not_affect_the_student(client, store, groq):
+    _upload(client, content=BIG_BOOK)
+    _start(client)
+    groq.status = 500
+    assert len(_start(client)["questions"]) == 30
+
+
+def test_start_does_not_wait_for_a_running_top_up(client, store):
+    from book_test.store import _pool_lock
+
+    _upload(client, content=BIG_BOOK)
+    _start(client)
+    with _pool_lock("river-book", "en"):
+        _start(client)  # would hang if it waited for the lock
+
+
+def test_book_updated_during_a_test_still_scores(client, store):
+    _upload(client)
+    attempt = _start(client)
+    old_ids = _question_ids(store, attempt)
+    _upload(client, content=BOOK + b"\n\nA new last chapter about lakes.")
+    res = client.post(f"/api/book-test/attempts/{attempt['attempt_id']}/submit",
+                      json={"answers": {str(n): "B" for n in range(1, 31)}}, headers=AUTH).json()
+    assert (res["score"], res["total_questions"]) == (30, 30)
+    assert not old_ids & _question_ids(store, _start(client))  # retired ones are not reused
+
+
+def _sync(store, materials):
+    def handler(request):
+        if request.url.path == "/api/materials":
+            return httpx.Response(200, json=materials)
+        return httpx.Response(200, content=BOOK)
+
+    return store.sync_from_admin("http://admin.test", http=httpx.Client(transport=httpx.MockTransport(handler)))
+
+
+def _material(book_id, published=True):
+    return {"id": book_id, "title": book_id, "category": "Book Test", "published": published, "updated": 5,
+            "file": {"url": f"/api/materials/{book_id}/file", "type": "text/plain", "name": "b.txt"}}
+
+
+def test_sync_hides_and_restores_books(client, store):
+    _upload(client, book_id="direct")
+    assert _sync(store, [_material("a"), _material("b")])["synced"] == 2
+    res = _sync(store, [_material("a", published=False)])  # a unpublished, b deleted
+    assert res["unpublished"] == 2
+    assert [b.id for b in store.list_books()] == ["direct"]
+    _sync(store, [_material("a")])
+    assert {b.id for b in store.list_books()} == {"direct", "a"}
+
+
+def test_image_with_the_same_title_is_the_books_poster(client, store):
+    pymupdf = pytest.importorskip("pymupdf")
+    with pymupdf.open() as doc:
+        doc.new_page().insert_textbox((50, 50, 550, 800), BOOK.decode()[:1500])
+        pdf = doc.tobytes()
+    png = pymupdf.Pixmap(pymupdf.csRGB, pymupdf.IRect(0, 0, 1280, 720)).tobytes("png")
+    book = dict(_material("b"), title="Maharaja Series", file={"url": "/f/book", "type": "application/pdf", "name": "b.pdf"})
+    poster = dict(_material("p"), title=" maharaja  series ", updated=9, file={"url": "/f/poster", "type": "image/png", "name": "p.png"})
+    items, downloads = [book], []
+
+    def handler(request):
+        if request.url.path == "/api/materials":
+            return httpx.Response(200, json=items)
+        downloads.append(request.url.path)
+        return httpx.Response(200, content=png if request.url.path == "/f/poster" else pdf)
+
+    def sync():
+        store.sync_from_admin("http://admin.test", http=httpx.Client(transport=httpx.MockTransport(handler)))
+        cover = pymupdf.Pixmap(client.get("/api/book-test/books/b/cover", headers=AUTH).content)
+        return [b.id for b in store.list_books()], cover.width > cover.height
+
+    assert sync() == (["b"], False)  # no poster yet: first PDF page
+    items.append(poster)
+    assert sync() == (["b"], True)  # the poster is not listed as a book
+    count = len(downloads)
+    assert sync() == (["b"], True) and len(downloads) == count  # nothing downloaded again
+    items.remove(poster)
+    assert sync() == (["b"], False)
+
+
+def test_pdf_book_gets_a_cover(client, store):
+    pymupdf = pytest.importorskip("pymupdf")
+    with pymupdf.open() as doc:
+        for n in range(1, 4):
+            doc.new_page().insert_textbox((50, 50, 550, 800), BOOK.decode()[(n - 1) * 1500:n * 1500])
+        pdf = doc.tobytes()
+    _upload(client, content=pdf, name="rivers.pdf", ctype="application/pdf")
+    assert client.get("/api/book-test/books", headers=AUTH).json()[0]["cover_version"]
+    r = client.get("/api/book-test/books/river-book/cover", headers=AUTH)
+    assert r.status_code == 200 and r.headers["content-type"] == "image/jpeg" and r.content[:2] == b"\xff\xd8"
+    assert client.get("/api/book-test/books/river-book/cover").status_code == 401
+    _upload(client)  # replaced by a text file: the old cover must go
+    assert client.get("/api/book-test/books/river-book/cover", headers=AUTH).status_code == 404
+
+
+def test_same_text_keeps_the_questions(client, store):
+    _upload(client)
+    _start(client)
+    before = [q["id"] for q in store.questions]
+    _upload(client, title="New title")
+    assert store.books["river-book"]["title"] == "New title"
+    assert [q["id"] for q in store.questions if q["chunk_idx"] >= 0] == before
+
+
+def test_automatic_sync_survives_errors_and_is_off_by_default(monkeypatch):
+    from app import admin_sync
+
+    monkeypatch.setenv("ADMIN_API_URL", "http://admin.test")
+    monkeypatch.setenv("ADMIN_SYNC_SECONDS", "")
+    assert admin_sync.from_env() is None
+    monkeypatch.setenv("ADMIN_SYNC_SECONDS", "60")
+    assert admin_sync.from_env().seconds == 60
+
+    calls = []
+
+    def broken(url):
+        raise HTTPException(502, "Admin Panel is off")
+
+    admin_sync.AdminSync("http://admin.test", 60, {"a": broken, "b": calls.append}).run_once()
+    assert calls == ["http://admin.test"]
+
+
+def test_exam_sync_hides_and_restores_tests():
+    from exam_test.store import InMemoryExamStore
+
+    text = b"1. Capital of India?\nA. Mumbai\nB. Delhi\nC. Pune\nD. Agra\nAnswer: B\n"
+    items = [dict(_material("t"), category="Exam Test")]
+    http = httpx.Client(transport=httpx.MockTransport(
+        lambda r: httpx.Response(200, json=items) if r.url.path == "/api/materials" else httpx.Response(200, content=text)))
+    exams = InMemoryExamStore()
+    exams.sync_from_admin("http://admin.test", http=http)
+    assert len(exams.list_tests()) == 1
+    saved, items[:] = list(items), []
+    exams.sync_from_admin("http://admin.test", http=http)
+    assert exams.list_tests() == []
+    items[:] = saved
+    exams.sync_from_admin("http://admin.test", http=http)
+    assert len(exams.list_tests()) == 1
+
+
+@pytest.mark.parametrize("lang, text, kept", [
+    ("en", "What is the kernel k(x,y) for the vectors in the previous question?", False),
+    ("en", "Using the example above, what is the value of the margin?", False),
+    ("hi", "पिछले प्रश्न के आधार पर सही मान क्या होगा?", False),
+    ("en", "Which layer comes above the hidden layer in this network type?", True),
+    ("hi", "उपरोक्त में से कौन सा ग्रह सबसे बड़ा है?", True),
+])
+def test_questions_that_need_another_question_are_dropped(lang, text, kept):
+    opts = {k: f"विकल्प {k}" if lang == "hi" else f"Option {k}" for k in "ABCD"}
+    raw = {"questions": [{"excerpt": 1, "question": text, "options": opts, "answer": "A"}]}
+    assert bool(validate_questions(raw, lang, [0])) is kept

@@ -1,18 +1,27 @@
 package com.ytdsedutech.app
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -25,6 +34,7 @@ import com.ytdsedutech.app.domain.model.ExamTestSummary
 import com.ytdsedutech.app.ui.viewmodel.ExamUiState
 import com.ytdsedutech.app.ui.viewmodel.ExamViewModel
 import com.ytdsedutech.app.ui.viewmodel.PracticeKind
+import com.ytdsedutech.app.ui.viewmodel.coverKey
 
 private val ExCyan = Color(0xFF27D9FF)
 private val ExSoftBlue = Color(0xFFB8CEFF)
@@ -61,6 +71,7 @@ private fun PracticeTestScreen(kind: PracticeKind, category: String, onBack: () 
     val lang by vm.lang.collectAsStateWithLifecycle()
     val busy by vm.busy.collectAsStateWithLifecycle()
     val message by vm.message.collectAsStateWithLifecycle()
+    val covers by vm.covers.collectAsStateWithLifecycle()
     var confirmQuit by remember { mutableStateOf(false) }
     var confirmSubmit by remember { mutableStateOf(false) }
 
@@ -76,8 +87,12 @@ private fun PracticeTestScreen(kind: PracticeKind, category: String, onBack: () 
     }
     BackHandler(onBack = goBack)
 
+    // Each step (list, test, result) starts at the top. With one shared scroll
+    // position the result opened at the last question, hiding the score.
+    val scroll = key(state::class) { rememberScrollState() }
+
     AppBackground {
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp)) {
+        Column(Modifier.fillMaxSize().systemBarsPadding().verticalScroll(scroll).padding(20.dp)) {
             TextButton(onClick = goBack) {
                 Text(if (state is ExamUiState.Finished) "← Back to tests" else "← Back to $category", color = ExCyan)
             }
@@ -97,7 +112,7 @@ private fun PracticeTestScreen(kind: PracticeKind, category: String, onBack: () 
                 }
 
                 is ExamUiState.TestList ->
-                    if (kind == PracticeKind.BOOK) BookListContent(s.tests, starting, message) { book, l -> vm.start(book, l) }
+                    if (kind == PracticeKind.BOOK) BookListContent(s.tests, covers, starting, message) { book, l -> vm.start(book, l) }
                     else TestListContent(s.tests, lang, busy, message, vm::setLang) { vm.start(it) }
 
                 is ExamUiState.InExam -> {
@@ -214,11 +229,12 @@ private fun TestListContent(
 @Composable
 private fun BookListContent(
     books: List<ExamTestSummary>,
+    covers: Map<String, ImageBitmap>,
     starting: Pair<String, String>?,
     message: String?,
     onGenerate: (ExamTestSummary, String) -> Unit
 ) {
-    Text("Choose a book, then the language for your test.", color = ExSoftBlue)
+    Text("Tap a book, then choose the language for your test.", color = ExSoftBlue)
     message?.let { Text(it, color = ExAmber, modifier = Modifier.padding(vertical = 6.dp)) }
     if (books.isEmpty()) {
         Text(
@@ -227,34 +243,74 @@ private fun BookListContent(
             modifier = Modifier.padding(vertical = 16.dp)
         )
     }
+    var openedId by rememberSaveable { mutableStateOf<String?>(null) }
     books.forEach { book ->
-        Card(
-            Modifier.fillMaxWidth().padding(vertical = 7.dp),
-            colors = CardDefaults.cardColors(containerColor = ExCard)
-        ) {
-            Column(Modifier.padding(16.dp)) {
-                Text("📘 ${book.title}", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 17.sp)
-                Text(
-                    "${book.question_count} MCQs • ${(book.time_limit_seconds + 59) / 60} min",
-                    color = ExSoftBlue,
-                    fontSize = 13.sp
-                )
-                Spacer(Modifier.height(10.dp))
-                if (starting?.first == book.id) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        CircularProgressIndicator(color = ExCyan, modifier = Modifier.size(22.dp), strokeWidth = 3.dp)
-                        Text(
-                            "  Generating questions from this book… this can take up to a minute.",
-                            color = ExCyan,
-                            fontSize = 13.sp
-                        )
-                    }
-                } else {
-                    PremiumButton("GENERATE IN HINDI", { onGenerate(book, "hi") }, enabled = starting == null)
-                    Spacer(Modifier.height(8.dp))
-                    PremiumButton("GENERATE IN ENGLISH", { onGenerate(book, "en") }, enabled = starting == null)
+        val loading = starting?.first == book.id
+        Column(Modifier.fillMaxWidth()) {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .clickable(onClickLabel = "Show test options") { openedId = if (openedId == book.id) null else book.id }
+                    .padding(vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                BookPoster(covers[coverKey(book)])
+                Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                    Text(
+                        book.title,
+                        color = Color.White,
+                        fontWeight = FontWeight.Medium,
+                        fontSize = 16.sp,
+                        maxLines = 3,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        "${book.question_count} MCQs • ${(book.time_limit_seconds + 59) / 60} min",
+                        color = ExSoftBlue,
+                        fontSize = 12.sp
+                    )
                 }
             }
+            if (loading) {
+                Row(Modifier.padding(bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    CircularProgressIndicator(color = ExCyan, modifier = Modifier.size(22.dp), strokeWidth = 3.dp)
+                    Text(
+                        "  Generating questions from this book… this can take up to a minute.",
+                        color = ExCyan,
+                        fontSize = 13.sp
+                    )
+                }
+            } else if (openedId == book.id) {
+                PremiumButton("GENERATE IN HINDI", { onGenerate(book, "hi") }, enabled = starting == null)
+                Spacer(Modifier.height(8.dp))
+                PremiumButton("GENERATE IN ENGLISH", { onGenerate(book, "en") }, enabled = starting == null)
+                Spacer(Modifier.height(12.dp))
+            }
+            HorizontalDivider(color = ExCard)
+        }
+    }
+}
+
+/**
+ * The book's poster (wide), or its first page (tall, shown whole), or a book
+ * icon while it loads or if there is none. The title is next to it, so
+ * screen readers skip the picture.
+ */
+@Composable
+private fun BookPoster(image: ImageBitmap?) {
+    Box(
+        Modifier.size(width = 136.dp, height = 80.dp).clip(RoundedCornerShape(6.dp)).background(Color(0xFF16305C)),
+        contentAlignment = Alignment.Center
+    ) {
+        if (image != null) {
+            Image(
+                image,
+                contentDescription = null,
+                modifier = Modifier.fillMaxSize(),
+                contentScale = if (image.width > image.height) ContentScale.Crop else ContentScale.Fit
+            )
+        } else {
+            Text("📘", fontSize = 32.sp)
         }
     }
 }
@@ -318,12 +374,13 @@ private fun QuestionCard(q: ExamQuestion, selected: String?, enabled: Boolean, o
 @Composable
 private fun ResultContent(result: ExamResult, onDone: () -> Unit) {
     Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = ExCard)) {
-        Column(Modifier.padding(18.dp)) {
+        Column(Modifier.fillMaxWidth().padding(18.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(result.title, color = Color.White, fontWeight = FontWeight.Bold)
+            Text("Your score", color = ExSoftBlue, fontSize = 14.sp, modifier = Modifier.padding(top = 8.dp))
             Text(
-                "Score: ${result.score} / ${result.total_questions}",
+                "${result.score} / ${result.total_questions}",
                 color = ExCyan,
-                fontSize = 24.sp,
+                fontSize = 40.sp,
                 fontWeight = FontWeight.Bold
             )
             if (result.status == "timed_out") {
@@ -357,7 +414,13 @@ private fun ResultContent(result: ExamResult, onDone: () -> Unit) {
             }
         }
     }
-    Spacer(Modifier.height(8.dp))
+    Text(
+        "Your score: ${result.score} / ${result.total_questions}",
+        color = ExCyan,
+        fontSize = 20.sp,
+        fontWeight = FontWeight.Bold,
+        modifier = Modifier.padding(vertical = 10.dp)
+    )
     PremiumButton("BACK TO TESTS", onDone)
 }
 

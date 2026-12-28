@@ -55,6 +55,14 @@ create table if not exists public.book_attempts (
     score integer not null default 0
 );
 
+-- Book poster, or first PDF page, as a small base64 image. Optional per book.
+create table if not exists public.book_covers (
+    book_id text primary key references public.book_sources(id) on delete cascade,
+    image_base64 text not null,
+    version bigint not null default 0
+);
+alter table public.book_covers add column if not exists version bigint not null default 0;
+
 create index if not exists idx_book_questions_pool on public.book_questions(book_id, lang);
 create index if not exists idx_book_attempts_user on public.book_attempts(user_id);
 
@@ -62,15 +70,17 @@ alter table public.book_sources enable row level security;
 alter table public.book_chunks enable row level security;
 alter table public.book_questions enable row level security;
 alter table public.book_attempts enable row level security;
+alter table public.book_covers enable row level security;
 
-revoke all on table public.book_sources, public.book_chunks, public.book_questions, public.book_attempts
+revoke all on table public.book_sources, public.book_chunks, public.book_questions, public.book_attempts, public.book_covers
     from anon, authenticated;
-grant all on table public.book_sources, public.book_chunks, public.book_questions, public.book_attempts
+grant all on table public.book_sources, public.book_chunks, public.book_questions, public.book_attempts, public.book_covers
     to service_role;
 
 -- Save a book and replace its text in one transaction. A changed book's old
--- questions are deleted, since they may no longer match the text. Past
--- attempts keep their scores.
+-- questions may no longer match the text, so they are retired (chunk_idx = -1):
+-- new tests never use them, but a test already in progress can still be
+-- scored. The fingerprint is changed so the same question can be made again.
 create or replace function public.book_save_source(p_book jsonb, p_chunks jsonb)
 returns void
 language plpgsql
@@ -103,7 +113,9 @@ begin
         updated_at = excluded.updated_at;
 
     delete from public.book_chunks where book_id = v_id;
-    delete from public.book_questions where book_id = v_id;
+    update public.book_questions
+        set chunk_idx = -1, fingerprint = fingerprint || ':' || id::text
+        where book_id = v_id and chunk_idx >= 0;
 
     insert into public.book_chunks (book_id, idx, text)
     select v_id, (c.ordinality - 1)::int, c.value

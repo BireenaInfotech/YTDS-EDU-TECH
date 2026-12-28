@@ -1,11 +1,15 @@
 package com.ytdsedutech.app.ui.viewmodel
 
+import android.graphics.BitmapFactory
 import android.os.SystemClock
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.ytdsedutech.app.data.remote.ApiService
 import com.ytdsedutech.app.data.repository.AuthRepository
 import com.ytdsedutech.app.domain.model.*
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -14,6 +18,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.IOException
 
 sealed interface ExamUiState {
     data object Loading : ExamUiState
@@ -29,6 +35,8 @@ sealed interface ExamUiState {
     data class Finished(val result: ExamResult) : ExamUiState
     data class Failed(val message: String, val sessionExpired: Boolean = false) : ExamUiState
 }
+
+fun coverKey(book: ExamTestSummary) = "${book.id}:${book.cover_version}"
 
 /** Which Practice Test this is: Exam Test (admin tests) or Book Test (AI questions from a book). */
 enum class PracticeKind { EXAM, BOOK }
@@ -61,7 +69,12 @@ class ExamViewModel(
     private val _message = MutableStateFlow<String?>(null)
     val message: StateFlow<String?> = _message.asStateFlow()
 
+    /** Book covers already downloaded, by [coverKey]. */
+    private val _covers = MutableStateFlow<Map<String, ImageBitmap>>(emptyMap())
+    val covers: StateFlow<Map<String, ImageBitmap>> = _covers.asStateFlow()
+
     private var timerJob: Job? = null
+    private var coversJob: Job? = null
 
     /** Called when the screen opens. Keeps a test that is still running. */
     fun open() {
@@ -81,8 +94,32 @@ class ExamViewModel(
                 if (kind == PracticeKind.BOOK) api.getBooks(it) else api.getExamTests(it)
             }
             _state.value = when (val r = result) {
-                is ApiResult.Success -> ExamUiState.TestList(r.data)
+                is ApiResult.Success -> {
+                    if (kind == PracticeKind.BOOK) loadCovers(r.data)
+                    ExamUiState.TestList(r.data)
+                }
                 is ApiResult.Error -> ExamUiState.Failed(r.message, r.code == 401)
+            }
+        }
+    }
+
+    /** A cover that cannot be loaded is skipped; the screen shows a placeholder. */
+    private fun loadCovers(books: List<ExamTestSummary>) {
+        coversJob?.cancel()
+        coversJob = viewModelScope.launch {
+            books.filter { it.cover_version != null && coverKey(it) !in _covers.value }.forEach { book ->
+                val r = auth.withAuth { api.getBookCover(it, book.id) }
+                if (r is ApiResult.Success) {
+                    val image = withContext(Dispatchers.IO) {
+                        try {
+                            val bytes = r.data.bytes()
+                            BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
+                        } catch (_: IOException) {
+                            null
+                        }
+                    }
+                    if (image != null) _covers.update { it + (coverKey(book) to image) }
+                }
             }
         }
     }

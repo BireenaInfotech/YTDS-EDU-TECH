@@ -446,8 +446,9 @@ Responses use the same shapes as Exam Test.
 
 | Method | Path | Notes |
 |---|---|---|
-| GET | `/api/book-test/books` | Published books: `[{id, title, question_count, time_limit_seconds}]` |
-| POST | `/api/book-test/books/{book_id}/attempts?lang=hi\|en` | `201` attempt (20 MCQs, 30 min, no answers). May take up to ~1 min if the AI has to write new questions. Max 10 starts per student per 10 min (429). |
+| GET | `/api/book-test/books` | Published books: `[{id, title, question_count, time_limit_seconds, cover_version}]`. `cover_version` is null if the book has no cover. |
+| GET | `/api/book-test/books/{book_id}/cover` | Poster, or first PDF page if there is no poster; 404 if none. To set a poster, publish an image in the Admin Panel in category "Book Test" with the same title as the book. |
+| POST | `/api/book-test/books/{book_id}/attempts?lang=hi\|en` | `201` attempt (30 MCQs, 30 min, no answers). May take up to ~1 min if the AI has to write new questions. Max 10 starts per student per 10 min (429). |
 | POST | `/api/book-test/attempts/{attempt_id}/submit` | `{"answers": {"1": "B"}}` → result with score and review. Same rules as Exam Test (owner only, one submit, 30 s grace). |
 
 ### Admin endpoints (header `X-Admin-Key`, server-to-server only)
@@ -456,4 +457,4 @@ Responses use the same shapes as Exam Test.
 |---|---|---|
 | POST | `/api/book-test/books` | `multipart/form-data`: `title`, `file` (PDF or text, ≤ 50 MB), optional `id`, `publish`. Extracts and stores the book text. Scanned/garbled books are saved unpublished (`needs_review`). |
 | POST | `/api/book-test/books/{book_id}/generate?lang=hi\|en&count=40` | Pre-generate questions so students don't wait. |
-| POST | `/api/book-test/admin/sync` | Import published "Book Test" materials from `ADMIN_API_URL/api/materials`. |
+| POST | `/api/book-test/admin/sync` | Import published "Book Test" materials from `ADMIN_API_URL/api/materials`, and hide synced books no longer published there. Returns `{synced, skipped, unpublished, needs_review}`. |

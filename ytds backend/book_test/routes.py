@@ -12,15 +12,15 @@ import os
 from functools import lru_cache
 from typing import Annotated, List, Literal, Optional
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Path, Query, UploadFile
+from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, HTTPException, Path, Query, Response, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel
 
 from app.rate_limiting import InMemoryRateLimiter
-from exam_test.models import ExamAttemptOut, ExamResultOut, ExamTestSummary, SubmitAnswersIn
+from exam_test.models import ExamAttemptOut, ExamResultOut, SubmitAnswersIn
 from exam_test.routes import AttemptId, get_student_id, require_admin
 
-from .store import MAX_BOOK_BYTES, BookService, SupabaseBookStore
+from .store import MAX_BOOK_BYTES, BookService, BookSummary, SupabaseBookStore
 
 router = APIRouter(prefix="/api/book-test", tags=["Book Test"])
 
@@ -59,24 +59,34 @@ class PoolOut(BaseModel):
 class BookSyncOut(BaseModel):
     synced: int
     skipped: int
+    unpublished: int
     needs_review: List[str]
 
 
 # --- Student ---------------------------------------------------------------
 
 
-@router.get("/books", response_model=List[ExamTestSummary])
+@router.get("/books", response_model=List[BookSummary])
 def list_books(store: Store, _student: StudentId):
     return store.list_books()
 
 
+@router.get("/books/{book_id}/cover", response_class=Response)
+def book_cover(book_id: BookId, store: Store, _student: StudentId):
+    """The book's cover (first PDF page) as a JPEG."""
+    return Response(store.get_cover(book_id), media_type="image/jpeg")
+
+
 @router.post("/books/{book_id}/attempts", response_model=ExamAttemptOut, status_code=201)
-def start_book_test(book_id: BookId, store: Store, student_id: StudentId, lang: Lang = Query("hi")):
+def start_book_test(book_id: BookId, store: Store, student_id: StudentId, background: BackgroundTasks,
+                    lang: Lang = Query("hi")):
     try:
         _start_limiter.check(f"book-start:{student_id}")
     except RuntimeError:
         raise HTTPException(429, "Too many tests started. Please wait a few minutes and try again.")
-    return store.start_attempt(book_id=book_id, user_id=student_id, lang=lang)
+    attempt = store.start_attempt(book_id=book_id, user_id=student_id, lang=lang)
+    background.add_task(store.top_up_pool, book_id, lang)  # runs after the student has the test
+    return attempt
 
 
 @router.post("/attempts/{attempt_id}/submit", response_model=ExamResultOut)

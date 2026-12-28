@@ -74,7 +74,8 @@ class ExamService:
     def _get_attempt(self, attempt_id: str) -> Optional[Dict[str, Any]]: ...
     def _finish_attempt(self, attempt_id: str, update: Dict[str, Any]) -> bool:
         """Apply ``update`` only if the attempt is still in progress. True if applied."""
-    def _test_versions(self) -> Dict[str, int]: ...
+    def _test_meta(self) -> Dict[str, Dict[str, Any]]: ...
+    def _set_published(self, test_id: str, published: bool) -> None: ...
     def _save_test(self, test_row: Dict[str, Any], questions: List[Dict[str, Any]]) -> None:
         """Upsert the test and replace its questions in one transaction."""
 
@@ -230,7 +231,7 @@ class ExamService:
         """Import published "Exam Test" materials from the Admin Panel.
 
         Run on demand (POST /api/exam-test/admin/sync), never on a student
-        request. A material whose file has any incomplete question is saved
+        request. Synced tests no longer published there are hidden. A material whose file has any incomplete question is saved
         unpublished and listed in ``needs_review``, so students never see a
         wrong answer key.
         """
@@ -249,7 +250,8 @@ class ExamService:
             if not isinstance(materials, list):
                 raise HTTPException(502, "Admin Panel returned an unexpected materials format.")
 
-            versions = self._test_versions()
+            known = self._test_meta()
+            live = set()
             for item in materials:
                 if not isinstance(item, dict):
                     continue
@@ -259,7 +261,11 @@ class ExamService:
                 if not test_id:
                     continue
                 updated_at = int(item.get("updated") or 0)
-                if test_id in versions and versions[test_id] == updated_at:
+                live.add(test_id)
+                old = known.get(test_id)
+                if old and int(old.get("updated_at") or 0) == updated_at:
+                    if not old["is_published"] and not old["needs_review"]:
+                        self._set_published(test_id, True)  # published again in the Admin Panel
                     skipped += 1
                     continue
 
@@ -289,6 +295,10 @@ class ExamService:
                     questions,
                 )
                 synced += 1
+            for test_id, old in known.items():
+                # Tests created directly through the API have no source URL.
+                if old["is_published"] and old.get("source_file_url") and test_id not in live:
+                    self._set_published(test_id, False)
         finally:
             if own:
                 http.close()
@@ -397,9 +407,18 @@ class SupabaseExamStore(ExamService):
         )
         return bool(res.data)
 
-    def _test_versions(self):
-        rows = self.db.table("exam_tests").select("id, updated_at").execute().data or []
-        return {r["id"]: int(r.get("updated_at") or 0) for r in rows}
+    def _test_meta(self):
+        rows = (
+            self.db.table("exam_tests")
+            .select("id, updated_at, source_file_url, is_published, needs_review")
+            .execute()
+            .data
+            or []
+        )
+        return {r["id"]: r for r in rows}
+
+    def _set_published(self, test_id, published):
+        self.db.table("exam_tests").update({"is_published": published}).eq("id", test_id).execute()
 
     def _save_test(self, test_row, questions):
         # One SQL transaction (see exam_test_setup.sql), so students never see
@@ -442,8 +461,11 @@ class InMemoryExamStore(ExamService):
         attempt.update(update)
         return True
 
-    def _test_versions(self):
-        return {tid: int(t.get("updated_at") or 0) for tid, t in self.tests.items()}
+    def _test_meta(self):
+        return {tid: dict(t) for tid, t in self.tests.items()}
+
+    def _set_published(self, test_id, published):
+        self.tests[test_id]["is_published"] = published
 
     def _save_test(self, test_row, questions):
         existing = self.tests.get(test_row["id"])
