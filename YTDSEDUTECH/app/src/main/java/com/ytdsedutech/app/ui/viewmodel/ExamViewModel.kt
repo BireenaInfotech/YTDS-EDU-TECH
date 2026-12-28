@@ -19,6 +19,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.File
 import java.io.IOException
 
 sealed interface ExamUiState {
@@ -32,14 +33,26 @@ sealed interface ExamUiState {
         val submitting: Boolean = false,
         val error: String? = null
     ) : ExamUiState
+    /** Reading a Current Affairs file. */
+    data class Reading(val title: String, val file: File) : ExamUiState
     data class Finished(val result: ExamResult) : ExamUiState
     data class Failed(val message: String, val sessionExpired: Boolean = false) : ExamUiState
 }
 
 fun coverKey(book: ExamTestSummary) = "${book.id}:${book.cover_version}"
 
-/** Which Practice Test this is: Exam Test (admin tests) or Book Test (AI questions from a book). */
-enum class PracticeKind { EXAM, BOOK }
+/** Which Practice Test this is: Exam Test (admin tests), or AI questions from a book or a Current Affairs file. */
+enum class PracticeKind(
+    /** Section of /api/book-test, or null for /api/exam-test. */
+    val section: String?
+) {
+    EXAM(null),
+    BOOK("book"),
+    CURRENT_AFFAIRS("current-affairs");
+
+    /** Questions are written by AI from an uploaded file. */
+    val isAi get() = section != null
+}
 
 /**
  * Exam Test / Book Test -> Practice Test. The backend keeps the answer key
@@ -49,7 +62,9 @@ enum class PracticeKind { EXAM, BOOK }
 class ExamViewModel(
     private val api: ApiService,
     private val auth: AuthRepository,
-    private val kind: PracticeKind = PracticeKind.EXAM
+    private val kind: PracticeKind = PracticeKind.EXAM,
+    /** Where a file being read is kept until it is closed. */
+    private val cacheDir: File? = null
 ) : ViewModel() {
 
     private val _state = MutableStateFlow<ExamUiState>(ExamUiState.Loading)
@@ -91,11 +106,11 @@ class ExamViewModel(
         _state.value = ExamUiState.Loading
         viewModelScope.launch {
             val result = auth.withAuth {
-                if (kind == PracticeKind.BOOK) api.getBooks(it) else api.getExamTests(it)
+                kind.section?.let { section -> api.getBooks(it, section) } ?: api.getExamTests(it)
             }
             _state.value = when (val r = result) {
                 is ApiResult.Success -> {
-                    if (kind == PracticeKind.BOOK) loadCovers(r.data)
+                    if (kind.isAi) loadCovers(r.data)
                     ExamUiState.TestList(r.data)
                 }
                 is ApiResult.Error -> ExamUiState.Failed(r.message, r.code == 401)
@@ -132,7 +147,7 @@ class ExamViewModel(
         _message.value = null
         viewModelScope.launch {
             val result = auth.withAuth {
-                if (kind == PracticeKind.BOOK) api.startBookAttempt(it, test.id, lang)
+                if (kind.isAi) api.startBookAttempt(it, test.id, lang)
                 else api.startExamAttempt(it, test.id, lang)
             }
             when (val r = result) {
@@ -140,6 +155,38 @@ class ExamViewModel(
                     val attempt = r.data
                     _state.value = ExamUiState.InExam(attempt, remainingSeconds = attempt.remaining_seconds)
                     startTimer(attempt.remaining_seconds)
+                }
+                is ApiResult.Error -> {
+                    if (r.code == 401) _state.value = ExamUiState.Failed(r.message, true)
+                    else _message.value = r.message
+                }
+            }
+            _busy.value = false
+            _starting.value = null
+        }
+    }
+
+    /** Download a Current Affairs file and show it. */
+    fun read(item: ExamTestSummary) {
+        val dir = cacheDir ?: return
+        if (_busy.value) return
+        _busy.value = true
+        _starting.value = item.id to READ
+        _message.value = null
+        viewModelScope.launch {
+            when (val r = auth.withAuth { api.getBookFile(it, item.id) }) {
+                is ApiResult.Success -> {
+                    val file = withContext(Dispatchers.IO) {
+                        try {
+                            File(dir, "current-affairs-reading").apply {
+                                outputStream().use { out -> r.data.byteStream().use { it.copyTo(out) } }
+                            }
+                        } catch (_: IOException) {
+                            null
+                        }
+                    }
+                    if (file != null) _state.value = ExamUiState.Reading(item.title, file)
+                    else _message.value = "The file could not be opened. Please try again."
                 }
                 is ApiResult.Error -> {
                     if (r.code == 401) _state.value = ExamUiState.Failed(r.message, true)
@@ -166,7 +213,7 @@ class ExamViewModel(
         viewModelScope.launch {
             val request = SubmitAnswersRequest(s.answers.mapKeys { it.key.toString() })
             val result = auth.withAuth {
-                if (kind == PracticeKind.BOOK) api.submitBookAttempt(it, s.attempt.attempt_id, _lang.value, request)
+                if (kind.isAi) api.submitBookAttempt(it, s.attempt.attempt_id, _lang.value, request)
                 else api.submitExamAttempt(it, s.attempt.attempt_id, _lang.value, request)
             }
             when (val r = result) {
@@ -221,5 +268,10 @@ class ExamViewModel(
 
     override fun onCleared() {
         timerJob?.cancel()
+    }
+
+    companion object {
+        /** In [starting], instead of a language: the file is being opened to read. */
+        const val READ = "read"
     }
 }

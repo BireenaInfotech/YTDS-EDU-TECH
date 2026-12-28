@@ -343,6 +343,11 @@ fun YTDSApp() {
         } else if (selectedCategory == "Book Test" && selectedFeature == "Practice Test") {
             // Book Test -> Practice Test: AI questions from the chosen book.
             BookPracticeScreen(onBack = { page = "Detail" })
+        } else if (selectedCategory == "Current Affairs" &&
+            selectedFeature in listOf("Start Learning", "Practice Test", "Study Materials")
+        ) {
+            // Current Affairs: the published files, to read and to take a test on.
+            CurrentAffairsScreen(onBack = { page = "Detail" })
         } else {
             CategoryFeatureScreen(
                 category = selectedCategory,

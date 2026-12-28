@@ -160,7 +160,7 @@ def test_full_flow_english(client, store, groq):
     _upload(client)
     books = client.get("/api/book-test/books", headers=AUTH).json()
     assert books == [{"id": "river-book", "title": "Rivers of India", "question_count": 30, "time_limit_seconds": 1800,
-                      "cover_version": None}]
+                      "cover_version": None, "published_on": books[0]["published_on"], "can_test": True}]
 
     attempt = _start(client)
     assert attempt["remaining_seconds"] == 1800 and len(attempt["questions"]) == 30
@@ -504,3 +504,62 @@ def test_questions_that_need_another_question_are_dropped(lang, text, kept):
     opts = {k: f"विकल्प {k}" if lang == "hi" else f"Option {k}" for k in "ABCD"}
     raw = {"questions": [{"excerpt": 1, "question": text, "options": opts, "answer": "A"}]}
     assert bool(validate_questions(raw, lang, [0])) is kept
+
+
+# --- Current Affairs ----------------------------------------------------------------
+
+
+def _ca(book_id, **extra):
+    return dict(_material(book_id), category="Current Affairs", **extra)
+
+
+def _ca_list(client):
+    return client.get("/api/book-test/books?section=current-affairs", headers=AUTH).json()
+
+
+def test_current_affairs_is_separate_from_books(client, store):
+    _sync(store, [_material("b"), _ca("n")])
+    assert [b["id"] for b in client.get("/api/book-test/books", headers=AUTH).json()] == ["b"]
+    item, = _ca_list(client)
+    assert (item["id"], item["question_count"], item["time_limit_seconds"], item["can_test"]) == ("ca-n", 30, 1800, True)
+    assert re.fullmatch(r"\d{4}-\d\d-\d\d", item["published_on"])
+    attempt = _start(client, "ca-n")
+    assert (len(attempt["questions"]), attempt["remaining_seconds"]) == (30, 1800)
+    store.attempts[attempt["attempt_id"]]["started_at"] = (datetime.now(timezone.utc) - timedelta(seconds=1831)).isoformat()
+    res = client.post(f"/api/book-test/attempts/{attempt['attempt_id']}/submit", json={"answers": {"1": "B"}}, headers=AUTH)
+    assert res.json()["status"] == "timed_out"
+    _sync(store, [_material("b")])
+    assert _ca_list(client) == []
+
+
+def test_current_affairs_without_text_can_be_read_but_not_tested(client, store):
+    http = httpx.Client(transport=httpx.MockTransport(lambda r: httpx.Response(
+        200, **({"json": [_ca("scan")]} if r.url.path == "/api/materials" else {"content": b"short"}))))
+    store.sync_from_admin("http://admin.test", http=http)
+    item, = _ca_list(client)
+    assert item["can_test"] is False
+    assert client.post("/api/book-test/books/ca-scan/attempts", headers=AUTH).status_code == 404
+
+
+def test_current_affairs_file_comes_only_from_the_admin_panel(client, store, monkeypatch):
+    _sync(store, [_material("b"), _ca("n")])
+    store.books["ca-n"]["source_file_url"] = "http://evil.test/api/materials/n/file"
+    seen = []
+
+    def handler(request):
+        seen.append(str(request.url))
+        return httpx.Response(200, content=b"%PDF-1.7 x")
+
+    http = httpx.Client(transport=httpx.MockTransport(handler))
+    assert store.get_file("ca-n", "http://admin.test", http=http) == (b"%PDF-1.7 x", "application/pdf")
+    assert seen == ["http://admin.test/api/materials/n/file"]
+    assert client.get("/api/book-test/books/b/file", headers=AUTH).status_code == 404  # books are not downloadable
+    assert client.get("/api/book-test/books/ca-n/file").status_code == 401
+    monkeypatch.setenv("ADMIN_API_URL", "")
+    assert client.get("/api/book-test/books/ca-n/file", headers=AUTH).status_code == 503
+
+
+def test_synced_ids_cannot_be_uploaded_directly(client):
+    r = client.post("/api/book-test/books", headers=ADMIN, data={"id": "ca-x", "title": "x"},
+                    files={"file": ("b.txt", BOOK, "text/plain")})
+    assert r.status_code == 422

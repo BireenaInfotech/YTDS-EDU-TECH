@@ -8,7 +8,11 @@ data class ExamTestSummary(
     val question_count: Int,
     val time_limit_seconds: Int,
     /** Book Test only: set when the book has a cover image. */
-    val cover_version: Long? = null
+    val cover_version: Long? = null,
+    /** Current Affairs only: YYYY-MM-DD. */
+    val published_on: String? = null,
+    /** Current Affairs only: false if the file can be read but has no test. */
+    val can_test: Boolean? = null
 )
 
 data class ExamQuestion(

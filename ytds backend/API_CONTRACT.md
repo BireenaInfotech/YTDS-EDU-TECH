@@ -448,6 +448,8 @@ Responses use the same shapes as Exam Test.
 |---|---|---|
 | GET | `/api/book-test/books` | Published books: `[{id, title, question_count, time_limit_seconds, cover_version}]`. `cover_version` is null if the book has no cover. |
 | GET | `/api/book-test/books/{book_id}/cover` | Poster, or first PDF page if there is no poster; 404 if none. To set a poster, publish an image in the Admin Panel in category "Book Test" with the same title as the book. |
+| GET | `/api/book-test/books?section=current-affairs` | Current Affairs files, newest first. Also has `published_on` (`YYYY-MM-DD`) and `can_test` (false: read only, e.g. a scanned PDF). Tests: 30 MCQs, 30 min, same attempt endpoints. |
+| GET | `/api/book-test/books/{book_id}/file` | Current Affairs only: the original file as `application/pdf` or `text/plain`. 503 if the Admin Panel is off. |
 | POST | `/api/book-test/books/{book_id}/attempts?lang=hi\|en` | `201` attempt (30 MCQs, 30 min, no answers). May take up to ~1 min if the AI has to write new questions. Max 10 starts per student per 10 min (429). |
 | POST | `/api/book-test/attempts/{attempt_id}/submit` | `{"answers": {"1": "B"}}` → result with score and review. Same rules as Exam Test (owner only, one submit, 30 s grace). |
 
