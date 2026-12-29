@@ -236,33 +236,40 @@ fun YTDSApp(darkMode: Boolean, onDarkModeChange: (Boolean) -> Unit) {
 
         "Home", "Categories", "Downloads", "Profile" -> {
 
-            MainAppScreen(
-                selectedTab = page,
-                recentCategory = selectedCategory,
-                completed = completedLessons,
-                openFeature = { id, feature ->
-                    selectedCategory = id
-                    selectedFeature = feature
-                    navigateTo("Detail")
-                    navigateTo("CategoryFeature")
-                },
-                onTabChange = { tab ->
-                    if (tab != page) {
-                        backStack = if (tab == "Home") arrayListOf("Home") else arrayListOf("Home", tab)
+            val colors = MaterialTheme.colorScheme
+            val previewColors = when (page) {
+                "Home", "Categories" -> studyPreviewColors(colors, darkMode)
+                else -> colors
+            }
+            MaterialTheme(colorScheme = previewColors) {
+                MainAppScreen(
+                    selectedTab = page,
+                    recentCategory = selectedCategory,
+                    completed = completedLessons,
+                    openFeature = { id, feature ->
+                        selectedCategory = id
+                        selectedFeature = feature
+                        navigateTo("Detail")
+                        navigateTo("CategoryFeature")
+                    },
+                    onTabChange = { tab ->
+                        if (tab != page) {
+                            backStack = if (tab == "Home") arrayListOf("Home") else arrayListOf("Home", tab)
+                        }
+                    },
+                    onOpenPage = { target ->
+                        if (target == "Welcome") resetTo(target) else navigateTo(target)
+                    },
+                    onOpenProfilePage = { navigateTo(it) },
+                    onProfileName = studentName ?: defaultStudentName,
+                    onProfileEmail = studentEmail,
+                    savedMaterials = savedMaterials,
+                    onOpenCategory = {
+                        selectedCategory = it
+                        navigateTo("Detail")
                     }
-                },
-                onOpenPage = { target ->
-                    if (target == "Welcome") resetTo(target) else navigateTo(target)
-                },
-                onOpenProfilePage = { navigateTo(it) },
-                onProfileName = studentName ?: defaultStudentName,
-                onProfileEmail = studentEmail,
-                savedMaterials = savedMaterials,
-                onOpenCategory = {
-                    selectedCategory = it
-                    navigateTo("Detail")
-                }
-            )
+                )
+            }
         }
 
         "Settings" -> SettingsScreen(
