@@ -7,6 +7,8 @@
 -->
 <full-backup-content>
     <exclude domain="sharedpref" path="student_profile.xml" />
+    <!-- Login session: its key never leaves this device. -->
+    <exclude domain="file" path="datastore/user_prefs.preferences_pb" />
     <!--
    <include domain="sharedpref" path="."/>
    <exclude domain="sharedpref" path="device.xml"/>
