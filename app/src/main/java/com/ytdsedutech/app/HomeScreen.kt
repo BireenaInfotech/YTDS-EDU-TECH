@@ -113,7 +113,6 @@ private fun tile(id: String) = when (id) {
     "Computer Knowledge" -> 11
     "Current Affairs", "Previous Year Papers" -> 12
     "Exam Test" -> 13
-    "Scholarship Test" -> 14
     "Job Preparation" -> 15
     else -> 3
 }

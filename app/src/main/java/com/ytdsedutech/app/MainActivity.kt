@@ -588,11 +588,6 @@ val learningCategories = listOf(
     ),
 
     LearningCategory(
-        "Scholarship Test", R.string.category_scholarship_test, "🎓", Purple,
-        R.string.category_scholarship_test_description
-    ),
-
-    LearningCategory(
         "Job Preparation", R.string.category_job_preparation, "💼", Teal,
         R.string.category_job_preparation_description
     ),
@@ -724,7 +719,7 @@ private val categoryFeatures = mapOf(
 )
 
 private val directMaterialCategories = setOf("Free PDFs", "Paid PDFs", "Previous Year Papers", "Study Notes")
-private val testCategories = setOf("Test Pass", "Scholarship Test", "Book Test", "Exam Test", "NCERT Test", "Mock Test")
+private val testCategories = setOf("Test Pass", "Book Test", "Exam Test", "NCERT Test", "Mock Test")
 private val testFeatures = listOf("Practice Test", "Previous Questions", "My Progress")
 
 internal fun opensMaterialList(category: String): Boolean = category in directMaterialCategories

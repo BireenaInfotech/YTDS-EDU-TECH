@@ -146,8 +146,6 @@
     <string name="category_mock_test_description">Full-length mock examinations</string>
     <string name="category_daily_quiz">Daily Quiz</string>
     <string name="category_daily_quiz_description">Daily quick quizzes</string>
-    <string name="category_scholarship_test">Scholarship Test</string>
-    <string name="category_scholarship_test_description">Scholarship examination practice</string>
     <string name="category_job_preparation">Job Preparation</string>
     <string name="category_job_preparation_description">Preparation for job examinations</string>
     <string name="category_study_notes">Study Notes</string>
