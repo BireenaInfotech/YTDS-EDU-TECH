@@ -6,7 +6,13 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.foundation.Image
 import androidx.compose.ui.draw.clip
 import androidx.compose.runtime.LaunchedEffect
+import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.ytdsedutech.app.data.remote.RetrofitClient
+import com.ytdsedutech.app.data.repository.AuthRepository
+import com.ytdsedutech.app.ui.viewmodel.AuthViewModel
 import androidx.compose.ui.geometry.Offset
 import android.os.Bundle
 import android.content.Context
@@ -164,28 +170,27 @@ fun YTDSApp(darkMode: Boolean, onDarkModeChange: (Boolean) -> Unit) {
         }
     }
 
-    // Edit Profile intercepts Back to handle unsaved changes before calling goBack.
-    BackHandler(enabled = backStack.size > 1 && page != "EditProfile", onBack = goBack)
     var selectedCategory by rememberSaveable { mutableStateOf("") }
     var selectedFeature by rememberSaveable { mutableStateOf("") }
     val context = LocalContext.current.applicationContext
-    val profilePreferences = remember(context) {
-        context.getSharedPreferences("student_profile", android.content.Context.MODE_PRIVATE)
+    val auth: AuthViewModel = viewModel {
+        AuthViewModel(AuthRepository(RetrofitClient.apiService, context))
     }
-    var studentName by remember(profilePreferences) {
-        mutableStateOf(profilePreferences.getString("name", null))
+    val profile by auth.profile.collectAsStateWithLifecycle()
+    // Kept on the device, for when the server cannot be reached.
+    val savedName by auth.userFullName.collectAsStateWithLifecycle()
+    val savedEmail by auth.userEmail.collectAsStateWithLifecycle()
+    val studentName = profile?.full_name ?: savedName
+    val studentEmail = profile?.email ?: savedEmail.orEmpty()
+    // Edit Profile intercepts Back to handle unsaved changes before calling goBack.
+    BackHandler(enabled = backStack.size > 1 && (page != "EditProfile" || profile == null), onBack = goBack)
+    fun openAuth(target: String) {
+        auth.resetForms()
+        navigateTo(target)
     }
-    var studentEmail by remember(profilePreferences) {
-        mutableStateOf(profilePreferences.getString("email", "student@example.com").orEmpty())
-    }
-    var studentMobile by remember(profilePreferences) {
-        mutableStateOf(profilePreferences.getString("mobile", "").orEmpty())
-    }
-    var studentDistrict by remember(profilePreferences) {
-        mutableStateOf(profilePreferences.getString("district", "").orEmpty())
-    }
-    var studentState by remember(profilePreferences) {
-        mutableStateOf(profilePreferences.getString("state", "").orEmpty())
+    fun logout(target: String = "Welcome") {
+        auth.logout()
+        resetTo(target)
     }
     val defaultStudentName = stringResource(R.string.profile_default_name)
     val stringListSaver = listSaver<SnapshotStateList<String>, String>(
@@ -203,8 +208,12 @@ fun YTDSApp(darkMode: Boolean, onDarkModeChange: (Boolean) -> Unit) {
 
     LaunchedEffect(Unit) {
         if (page == "Splash") {
+            val loggedIn = async { auth.startSession() }
             delay(1200)
-            resetTo("Welcome")
+            resetTo(if (loggedIn.await()) "Home" else "Welcome")
+        } else if (page !in listOf("Welcome", "Login", "Register") && profile == null) {
+            // Android restarted the app on an inner page: check the session again.
+            if (!auth.startSession()) resetTo("Welcome")
         }
     }
 
@@ -213,24 +222,21 @@ fun YTDSApp(darkMode: Boolean, onDarkModeChange: (Boolean) -> Unit) {
         "Splash" -> SplashScreen()
 
         "Welcome" -> WelcomeScreen(
-            onLogin = { navigateTo("Login") },
-            onRegister = { navigateTo("Register") }
+            onLogin = { openAuth("Login") },
+            onRegister = { openAuth("Register") }
         )
 
         "Login" -> LoginScreen(
+            auth = auth,
             onLogin = { resetTo("Home") },
-            onRegister = { navigateTo("Register") },
-            onForgot = { navigateTo("Forgot") },
+            onRegister = { openAuth("Register") },
             onBack = goBack
         )
 
         "Register" -> RegisterScreen(
+            auth = auth,
             onRegister = { resetTo("Home") },
-            onLogin = { navigateTo("Login") },
-            onBack = goBack
-        )
-
-        "Forgot" -> ForgotPasswordScreen(
+            onLogin = { openAuth("Login") },
             onBack = goBack
         )
 
@@ -253,7 +259,7 @@ fun YTDSApp(darkMode: Boolean, onDarkModeChange: (Boolean) -> Unit) {
                         }
                     },
                     onOpenPage = { target ->
-                        if (target == "Welcome") resetTo(target) else navigateTo(target)
+                        if (target == "Welcome") logout() else navigateTo(target)
                     },
                     onOpenProfilePage = { navigateTo(it) },
                     onProfileName = studentName ?: defaultStudentName,
@@ -272,7 +278,7 @@ fun YTDSApp(darkMode: Boolean, onDarkModeChange: (Boolean) -> Unit) {
             onDarkModeChange = onDarkModeChange,
             onOpenPage = { navigateTo(it) },
             onBack = goBack,
-            onLogout = { resetTo("Welcome") }
+            onLogout = { logout() }
         )
 
         "Notifications" -> NotificationsScreen(onBack = goBack)
@@ -286,44 +292,73 @@ fun YTDSApp(darkMode: Boolean, onDarkModeChange: (Boolean) -> Unit) {
             onBack = goBack
         )
 
-        "CategoryFeature" -> CategoryFeatureScreen(
-            category = selectedCategory,
-            feature = selectedFeature,
-            completedLessons = completedLessons,
-            quizScores = quizScores,
-            savedMaterials = savedMaterials,
-            onBack = goBack
-        )
+        "CategoryFeature" -> {
+            val kind = practiceKindFor(selectedCategory, selectedFeature)
+            val progressKind = practiceKindFor(selectedCategory, "Practice Test")
+                .takeIf { selectedFeature == "My Progress" }
+            if (progressKind != null) {
+                ProgressScreen(
+                    kind = progressKind,
+                    categoryId = selectedCategory,
+                    onPractice = { selectedFeature = "Practice Test" },
+                    category = localizedCategoryTitle(selectedCategory),
+                    onBack = goBack,
+                    onLogin = { logout("Login") }
+                )
+            } else if (kind != null) {
+                PracticeTestScreen(
+                    kind = kind,
+                    category = localizedCategoryTitle(selectedCategory),
+                    onBack = goBack,
+                    onLogin = { logout("Login") }
+                )
+            } else {
+                CategoryFeatureScreen(
+                    category = selectedCategory,
+                    feature = selectedFeature,
+                    completedLessons = completedLessons,
+                    quizScores = quizScores,
+                    savedMaterials = savedMaterials,
+                    onBack = goBack
+                )
+            }
+        }
 
         "PersonalDetails" -> PersonalDetailsScreen(
-            name = studentName ?: defaultStudentName, email = studentEmail, mobile = studentMobile,
-            district = studentDistrict, state = studentState,
+            name = studentName ?: defaultStudentName, email = studentEmail, mobile = profile?.mobile_number.orEmpty(),
+            district = profile?.district.orEmpty(), state = profile?.state.orEmpty(),
             onBack = goBack,
             onEdit = { navigateTo("EditProfile") }
         )
 
-        "EditProfile" -> EditProfileScreen(
-            initialName = studentName ?: defaultStudentName, initialEmail = studentEmail,
-            initialMobile = studentMobile, initialDistrict = studentDistrict,
-            initialState = studentState,
-            onBack = goBack,
-            onSave = { name, email, mobile, district, stateValue ->
-                studentName = if (studentName == null && name == defaultStudentName) null else name
-                studentEmail = email
-                studentMobile = mobile
-                studentDistrict = district
-                studentState = stateValue
-                profilePreferences.edit()
-                    .putString("name", studentName)
-                    .putString("email", email)
-                    .putString("mobile", mobile)
-                    .putString("district", district)
-                    .putString("state", stateValue)
-                    .apply()
-                goBack()
-                navigateTo("PersonalDetails")
+        "EditProfile" -> {
+            val current = profile
+            val saving by auth.profileSaving.collectAsStateWithLifecycle()
+            val profileError by auth.profileError.collectAsStateWithLifecycle()
+            LaunchedEffect(Unit) {
+                auth.clearProfileError()
+                if (current == null) auth.loadProfile()
             }
-        )
+            // Never edit blanks: saving them would replace the real details.
+            if (current == null) {
+                AppBackground { CircularProgressIndicator(Modifier.align(Alignment.Center)) }
+            } else {
+                EditProfileScreen(
+                    initialName = current.full_name, email = current.email,
+                    initialMobile = current.mobile_number.orEmpty(), initialDistrict = current.district.orEmpty(),
+                    initialState = current.state.orEmpty(),
+                    saving = saving,
+                    serverError = profileError,
+                    onBack = goBack,
+                    onSave = { name, mobile, district, stateValue ->
+                        auth.updateProfile(name, mobile, district, stateValue) {
+                            goBack()
+                            navigateTo("PersonalDetails")
+                        }
+                    }
+                )
+            }
+        }
 
         "HelpSupport" -> HelpSupportScreen(onBack = goBack)
         "PrivacyPolicy" -> LegalInfoScreen(title = R.string.profile_privacy_policy, onBack = goBack)
@@ -332,7 +367,7 @@ fun YTDSApp(darkMode: Boolean, onDarkModeChange: (Boolean) -> Unit) {
 
         "DisableAccount" -> DisableAccountScreen(
             onBack = goBack,
-            onConfirm = { resetTo("Welcome") }
+            onConfirm = { logout() }
         )
     }
 }
@@ -407,79 +442,6 @@ fun PremiumButton(
         shape = RoundedCornerShape(15.dp)
     ) {
         Text(title, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-    }
-}
-
-// --------------------------------------------------
-// FORGOT PASSWORD
-// --------------------------------------------------
-
-@Composable
-fun ForgotPasswordScreen(onBack: () -> Unit) {
-
-    var mobile by remember { mutableStateOf("") }
-    var sent by remember { mutableStateOf(false) }
-
-    AppBackground {
-
-        Column(
-            Modifier
-                .fillMaxSize()
-                .padding(24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
-        ) {
-
-            AppLogo()
-
-            Spacer(Modifier.height(25.dp))
-
-            PremiumAuthCard {
-
-                Text(
-                    stringResource(R.string.auth_forgot_password),
-                    color = MaterialTheme.colorScheme.onSurface,
-                    fontSize = 24.sp,
-                    fontWeight = FontWeight.Bold
-                )
-
-                Text(
-                    stringResource(R.string.reset_mobile_hint),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-
-                Spacer(Modifier.height(20.dp))
-
-                PremiumField(
-                    mobile,
-                    { mobile = it.filter(Char::isDigit).take(10) },
-                    stringResource(R.string.field_mobile)
-                )
-
-                Spacer(Modifier.height(18.dp))
-
-                PremiumButton(
-                    stringResource(R.string.reset_send_otp),
-                    { sent = true },
-                    mobile.length == 10
-                )
-
-                if (sent) {
-                    Text(
-                        stringResource(R.string.reset_otp_requested),
-                        color = Teal,
-                        fontSize = 12.sp
-                    )
-                }
-
-                TextButton(
-                    onClick = onBack,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text(stringResource(R.string.reset_back_to_login), color = MaterialTheme.colorScheme.primary)
-                }
-            }
-        }
     }
 }
 
