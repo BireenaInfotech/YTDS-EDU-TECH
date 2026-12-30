@@ -38,6 +38,7 @@
     <string name="book_empty">अभी कोई किताब नहीं है। एडमिन पैनल से अपलोड की गई किताबें यहाँ दिखेंगी।</string>
     <string name="book_generate_hi">हिंदी में प्रश्न बनाएँ</string>
     <string name="book_generate_en">अंग्रेज़ी में प्रश्न बनाएँ</string>
+    <string name="quiz_choose">क्विज़ पर टैप करें, फिर भाषा चुनें।</string>
     <string name="reader_choose">पढ़ने या टेस्ट देने के लिए कोई फ़ाइल चुनें।</string>
     <string name="reader_empty">अभी यहाँ कुछ नहीं है। एडमिन पैनल से प्रकाशित फ़ाइलें यहाँ दिखेंगी।</string>
     <string name="reader_details">पढ़ें • %1$d MCQ • %2$d मिनट</string>

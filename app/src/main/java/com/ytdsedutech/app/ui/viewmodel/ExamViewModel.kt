@@ -41,27 +41,32 @@ sealed interface ExamUiState {
 
 fun coverKey(book: ExamTestSummary) = "${book.id}:${book.cover_version}"
 
-/** Which Practice Test this is: Exam Test (admin tests), or AI questions from an uploaded file. */
+/** Which Practice Test this is: a test uploaded with its answer key, or AI questions from an uploaded file. */
 enum class PracticeKind(
     /** Category id in the app, the same as the Admin Panel's category name. */
     val category: String,
-    /** Section of /api/book-test, or null for /api/exam-test. */
-    val section: String?
+    /** Section of /api/book-test, or of /api/exam-test if not [isAi]. */
+    val section: String,
+    /** Questions are written by AI from an uploaded file. */
+    val isAi: Boolean = true,
+    /** Students can open the file itself, not only take a test on it. */
+    val readable: Boolean = isAi
 ) {
-    EXAM("Exam Test", null),
-    BOOK("Book Test", "book"),
+    EXAM("Exam Test", "exam", isAi = false),
+    MOCK("Mock Test", "mock", isAi = false),
+    TEST_PASS("Test Pass", "test-pass", isAi = false),
+    BOOK("Book Test", "book", readable = false),
+    NCERT("NCERT Test", "ncert", readable = false),
+    DAILY_QUIZ("Daily Quiz", "daily-quiz", readable = false),
     CURRENT_AFFAIRS("Current Affairs", "current-affairs"),
     GENERAL_KNOWLEDGE("General Knowledge", "general-knowledge"),
     SCIENCE("Science", "science"),
     REASONING("Reasoning", "reasoning"),
     HINDI("Hindi", "hindi"),
-    ENGLISH("English", "english");
-
-    /** Questions are written by AI from an uploaded file. */
-    val isAi get() = section != null
-
-    /** Students can open the file itself, not only take a test on it. */
-    val readable get() = isAi && this != BOOK
+    ENGLISH("English", "english"),
+    MATHEMATICS("Mathematics", "mathematics"),
+    COMPUTER_KNOWLEDGE("Computer Knowledge", "computer-knowledge"),
+    JOB_PREPARATION("Job Preparation", "job-preparation")
 }
 
 /**
@@ -116,7 +121,7 @@ class ExamViewModel(
         _state.value = ExamUiState.Loading
         viewModelScope.launch {
             val result = auth.withAuth {
-                kind.section?.let { section -> api.getBooks(it, section) } ?: api.getExamTests(it)
+                if (kind.isAi) api.getBooks(it, kind.section) else api.getExamTests(it, kind.section)
             }
             _state.value = when (val r = result) {
                 is ApiResult.Success -> {

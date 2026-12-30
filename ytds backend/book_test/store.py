@@ -84,14 +84,16 @@ class Section:
     readable: bool  # students can open the file, so it is listed even if no test can be made from it
     langs: Tuple[str, ...] = ("hi", "en")  # languages a test can be taken in
     note: str = ""  # extra instructions for the AI
+    verify: bool = False  # the AI solves every question again; those with a different answer are dropped
 
 
-def _subject(category: str, id_prefix: str, langs: Tuple[str, ...] = ("hi", "en"), note: str = "") -> Section:
-    """A category students can read and take tests in. Its size can be changed
-    in .env, e.g. SCIENCE_QUESTIONS_PER_TEST and SCIENCE_TIME_LIMIT_SECONDS."""
+def _subject(category: str, id_prefix: str, langs: Tuple[str, ...] = ("hi", "en"), note: str = "",
+             questions: int = 30, seconds: int = 1800, readable: bool = True, verify: bool = False) -> Section:
+    """A category whose test size can be changed in .env, e.g.
+    SCIENCE_QUESTIONS_PER_TEST and SCIENCE_TIME_LIMIT_SECONDS."""
     env = category.upper().replace(" ", "_")
-    return Section(category, id_prefix, _env_int(f"{env}_QUESTIONS_PER_TEST", 30),
-                   _env_int(f"{env}_TIME_LIMIT_SECONDS", 1800), True, langs, note)
+    return Section(category, id_prefix, _env_int(f"{env}_QUESTIONS_PER_TEST", questions),
+                   _env_int(f"{env}_TIME_LIMIT_SECONDS", seconds), readable, langs, note, verify)
 
 
 LANGUAGE_NOTE = (
@@ -105,6 +107,14 @@ REASONING_NOTE = (
     "answer or needs a picture. Describe every person, series and code again in each question; never write "
     "\"the same person\" or \"the given series\"."
 )
+MATHS_NOTE = (
+    "The excerpts teach mathematics. Instead of asking about facts, you may write new problems that use the formulas and "
+    "methods shown there, with different numbers. Put all the data a problem needs in the question. Choose numbers that "
+    "give a short exact answer. Solve each problem step by step and check the result a second way before choosing the "
+    "answer; exactly one option may equal it. Leave out any problem that needs a picture. Write formulas as plain text, "
+    "such as x^2 or 3/4, never LaTeX, and money in ₹. In each JSON question add \"working\", the short calculation, "
+    "before \"options\", and take the answer from it."
+)
 
 SECTIONS = {
     "book": Section("Book Test", "", QUESTIONS_PER_TEST, TIME_LIMIT_SECONDS, False),
@@ -115,6 +125,12 @@ SECTIONS = {
     # A grammar question translated into another language makes no sense.
     "hindi": _subject("Hindi", "hin-", ("hi",), LANGUAGE_NOTE.format("Hindi")),
     "english": _subject("English", "eng-", ("en",), LANGUAGE_NOTE.format("English")),
+    "mathematics": _subject("Mathematics", "math-", note=MATHS_NOTE, verify=True),
+    "computer-knowledge": _subject("Computer Knowledge", "comp-"),
+    "job-preparation": _subject("Job Preparation", "job-"),
+    "ncert": _subject("NCERT Test", "ncert-", readable=False),
+    # Reading the file first would give the quiz away.
+    "daily-quiz": _subject("Daily Quiz", "quiz-", questions=10, seconds=600, readable=False),
 }
 _SECTION_BY_CATEGORY = {s.category: s for s in SECTIONS.values()}
 
@@ -210,8 +226,11 @@ class BookService:
         picked = sorted(sorted(shuffled, key=lambda i: coverage[i])[:CHUNKS_PER_CALL])
         excerpts = self._chunks(book_id, picked)
         known = {q["fingerprint"] for q in pool}
-        questions = generator.generate_mcqs(excerpts, lang, want, http=http, note=section_of(book_id).note)
+        section = section_of(book_id)
+        questions = generator.generate_mcqs(excerpts, lang, want, http=http, note=section.note)
         new = [q for q in questions if q["fingerprint"] not in known]
+        if section.verify:
+            new = generator.keep_verified(new, http=http)
         if not new:
             return pool
         self._insert_questions(book_id, new)

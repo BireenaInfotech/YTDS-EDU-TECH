@@ -1349,31 +1349,8 @@ fun CategoryFeatureScreen(category: String, feature: String, completedLessons: M
 
 
 
-                "Previous Questions" -> {
-                    listOf(
-                        stringResource(R.string.previous_revision_question) to stringResource(R.string.previous_revision_answer),
-                        stringResource(R.string.previous_papers_question) to stringResource(R.string.previous_papers_answer),
-                        stringResource(R.string.previous_after_paper_question) to stringResource(R.string.previous_after_paper_answer)
-                    ).forEachIndexed { i, qa ->
-                        Card(
-                            Modifier.fillMaxWidth().padding(vertical = 6.dp),
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)
-                        ) {
-                            Column(Modifier.padding(15.dp)) {
-                                Text(
-                                    stringResource(R.string.quiz_question_number, i + 1, qa.first),
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    fontWeight = FontWeight.Bold
-                                ); Text(stringResource(R.string.previous_answer, qa.second), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
-                            }
-                        }
-                    }
-                    Text(
-                        stringResource(R.string.previous_questions_demo_notice),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontSize = 12.sp
-                    )
-                }
+                // Real papers, from the Admin Panel category of that name.
+                "Previous Questions" -> PublishedMaterials("Previous Year Papers")
 
                 "My Progress" -> {
                     val done = sampleLessons.keys.count { "$category|$it" in completedLessons }

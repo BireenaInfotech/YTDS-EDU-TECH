@@ -48,7 +48,10 @@ interface ApiService {
     // --- Exam Test -> Practice Test (needs the student's token) ---
 
     @GET("api/exam-test/tests")
-    suspend fun getExamTests(@Header("Authorization") token: String): Response<List<ExamTestSummary>>
+    suspend fun getExamTests(
+        @Header("Authorization") token: String,
+        @Query("section") section: String
+    ): Response<List<ExamTestSummary>>
 
     @POST("api/exam-test/tests/{testId}/attempts")
     suspend fun startExamAttempt(
@@ -68,7 +71,10 @@ interface ApiService {
     // --- Book Test -> Practice Test (AI questions generated from a book) ---
 
     @GET("api/exam-test/progress")
-    suspend fun getExamProgress(@Header("Authorization") token: String): Response<StudentProgress>
+    suspend fun getExamProgress(
+        @Header("Authorization") token: String,
+        @Query("section") section: String
+    ): Response<StudentProgress>
 
     @GET("api/book-test/progress")
     suspend fun getBookProgress(
