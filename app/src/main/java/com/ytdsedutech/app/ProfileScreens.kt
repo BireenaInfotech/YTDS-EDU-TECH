@@ -25,7 +25,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-private val ProfileBlue = Color(0xFF244DD6)
+private val ProfileTeal = Color(0xFF005B59)
 private val PanelShape = RoundedCornerShape(20.dp)
 
 @Composable
@@ -87,7 +87,7 @@ fun ProfileScreen(
     ProfilePage(R.string.profile_title) {
         Row(
             Modifier.fillMaxWidth().clip(PanelShape)
-                .background(Brush.linearGradient(listOf(Color(0xFF244CC5), Color(0xFF5731BC))))
+                .background(Brush.linearGradient(listOf(Color(0xFF034744), Color(0xFF087877))))
                 .padding(18.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -95,11 +95,11 @@ fun ProfileScreen(
             Spacer(Modifier.width(16.dp))
             Column(Modifier.weight(1f)) {
                 Text(studentName, color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
-                Text(studentEmail, color = Color(0xFFE4EAFF), fontSize = 14.sp)
+                Text(studentEmail, color = Color(0xFFE0F4F1), fontSize = 14.sp)
                 Spacer(Modifier.height(8.dp))
                 Button(
                     onClick = { onOpenProfilePage("EditProfile") },
-                    colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = ProfileBlue),
+                    colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = ProfileTeal),
                     contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
                 ) {
                     Icon(painterResource(R.drawable.ic_profile_edit), null, Modifier.size(16.dp))
@@ -153,12 +153,16 @@ internal fun ProfileMenuItem(
             .heightIn(min = 58.dp).padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(painterResource(icon), null, Modifier.size(22.dp), MaterialTheme.colorScheme.primary)
+        Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.primaryContainer) {
+            Box(Modifier.size(38.dp), contentAlignment = Alignment.Center) {
+                Icon(painterResource(icon), null, Modifier.size(20.dp), MaterialTheme.colorScheme.onPrimaryContainer)
+            }
+        }
         Text(stringResource(title), modifier = Modifier.weight(1f).padding(horizontal = 14.dp),
             color = MaterialTheme.colorScheme.onSurface, fontSize = 15.sp, fontWeight = FontWeight.Medium)
         Icon(painterResource(R.drawable.ic_profile_next), null, Modifier.size(18.dp), MaterialTheme.colorScheme.onSurfaceVariant)
     }
-    if (!last) HorizontalDivider(Modifier.padding(start = 52.dp), color = MaterialTheme.colorScheme.outlineVariant)
+    if (!last) HorizontalDivider(Modifier.padding(start = 68.dp), color = MaterialTheme.colorScheme.outlineVariant)
 }
 
 @Composable

@@ -27,6 +27,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.sp
@@ -66,10 +67,37 @@ private fun StudySearch(search: String, change: (String) -> Unit) {
 private val subjects = listOf("Science", "Mathematics", "General Knowledge", "Reasoning", "English", "Hindi", "Computer Knowledge")
 private val resources = listOf("Free PDFs", "Paid PDFs", "Study Notes", "Previous Year Papers")
 private val shortcuts = listOf("Mock Test", "Free PDFs", "Science", "Mathematics")
-private val pastels = listOf(0xFFFFEEC1, 0xFFDDEAFF, 0xFFFFDEDB, 0xFFD1F7F6,
+private val bannerColors = listOf(0xFFFFEEC1, 0xFFDDEAFF, 0xFFFFDEDB, 0xFFD1F7F6,
     0xFFFFE1C7, 0xFFCDE8FF, 0xFFD1F6E9, 0xFFE7DAFF,
     0xFFFFF1C7, 0xFFFFDBE6, 0xFFE6DDFF, 0xFFDCE6FF,
     0xFFE3E9FF, 0xFFFFDEDB, 0xFFDDEAFF, 0xFFFFE3CF)
+
+private val peach = Color(0xFFFF8243)
+private val pink = Color(0xFFFFC0CB)
+private val yellow = Color(0xFFFCE883)
+private val teal = Color(0xFF069494)
+private val darkTeal = Color(0xFF005B59)
+private val tileColors = listOf(yellow, teal, peach, teal, peach, teal, teal, pink,
+    yellow, pink, pink, teal, teal, peach, yellow, peach)
+
+private fun tileBackground(index: Int): Color =
+    lerp(tileColors[index], Color(0xFFFFFAF3), .65f)
+
+internal fun studyPreviewColors(colors: ColorScheme, dark: Boolean): ColorScheme = colors.copy(
+    primary = if (dark) Color(0xFF83DAD4) else darkTeal,
+    onPrimary = if (dark) Color(0xFF062C2B) else Color.White,
+    primaryContainer = if (dark) Color(0xFF174542) else Color(0xFFC8EAE6),
+    onPrimaryContainer = if (dark) Color(0xFFC4F3EE) else Color(0xFF073B38),
+    background = if (dark) Color(0xFF111A19) else Color(0xFFFFFAF3),
+    surface = if (dark) Color(0xFF182523) else Color(0xFFFFFEFC),
+    surfaceContainer = if (dark) Color(0xFF243532) else Color(0xFFF5EBDF),
+    surfaceVariant = if (dark) Color(0xFF243532) else Color(0xFFF5EBDF),
+    onBackground = if (dark) Color(0xFFF5F1E9) else Color(0xFF242D28),
+    onSurface = if (dark) Color(0xFFF5F1E9) else Color(0xFF242D28),
+    onSurfaceVariant = if (dark) Color(0xFFC1D1CA) else Color(0xFF4E5D54),
+    outline = if (dark) Color(0xFF899F97) else Color(0xFF686F66),
+    outlineVariant = if (dark) Color(0xFF40544D) else Color(0xFFDAD5C9)
+)
 
 private fun tile(id: String) = when (id) {
     "Daily Quiz" -> 0
@@ -110,7 +138,7 @@ internal fun StudyArt(index: Int, modifier: Modifier) {
 internal fun StudyBanner(id: String, title: String) {
     val index = if (id == "Science") 3 else tile(id)
     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp))
-        .background(Brush.linearGradient(listOf(Color(0xFFE8EFFF), Color(pastels[index]))))
+        .background(Brush.linearGradient(listOf(Color(0xFFE8EFFF), Color(bannerColors[index]))))
         .padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(title, Modifier.weight(1f), color = Color(0xFF101832),
             style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold)
@@ -128,10 +156,10 @@ private fun CategoryTiles(entries: List<LearningCategory>, compact: Boolean, ope
                 val index = if (compact && entry.id == "Science") 3 else tile(entry.id)
                 Surface(onClick = { open(entry.id) }, modifier = Modifier.weight(1f).fillMaxHeight(),
                     shape = RoundedCornerShape(16.dp),
-                    color = if (compact) Color.Transparent else Color(pastels[index])) {
+                    color = if (compact) Color.Transparent else tileBackground(index)) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         StudyArt(index, Modifier.fillMaxWidth(if (compact) 1f else 0.76f)
-                            .clip(RoundedCornerShape(16.dp)).background(Color(pastels[index])).padding(6.dp))
+                            .clip(RoundedCornerShape(16.dp)).background(tileBackground(index)).padding(6.dp))
                         Row(Modifier.padding(horizontal = if (compact) 0.dp else 12.dp, vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically) {
                             Text(stringResource(entry.title), if (compact) Modifier else Modifier.weight(1f),
@@ -184,7 +212,7 @@ internal fun StudyFilters(labels: List<Int>, selected: Int, choose: (Int) -> Uni
             FilterChip(selected == i, { choose(i) }, { Text(stringResource(label)) },
                 shape = RoundedCornerShape(50), border = null,
                 colors = FilterChipDefaults.filterChipColors(containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                    selectedContainerColor = Color(0xFF234DE8), selectedLabelColor = Color.White))
+                    selectedContainerColor = MaterialTheme.colorScheme.primary, selectedLabelColor = MaterialTheme.colorScheme.onPrimary))
         }
     }
 }
@@ -219,17 +247,17 @@ internal fun HomeScreen(name: String, recent: String, completed: List<String>, l
             return@Column
         }
         Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp))
-            .background(Brush.linearGradient(listOf(Color(0xFF1430D3), Color(0xFF3564FF), Color(0xFF162BB3))))
+            .background(Brush.linearGradient(listOf(Color(0xFF034744), darkTeal, Color(0xFF087877))))
             .padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(stringResource(R.string.category_daily_quiz), color = Color.White, style = type.labelLarge, letterSpacing = 1.sp)
                 Text(stringResource(R.string.study_challenge), color = Color.White, style = type.headlineSmall, fontWeight = FontWeight.ExtraBold)
                 Button(onClick = { openFeature("Daily Quiz", "Practice Test") },
-                    colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color(0xFF142981))) {
+                    colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = darkTeal)) {
                     Text(stringResource(R.string.study_start))
                 }
             }
-            StudyArt(0, Modifier.fillMaxWidth(.39f).clip(RoundedCornerShape(50)).background(Color(0xFFFFF4D7)).padding(7.dp))
+            StudyArt(0, Modifier.fillMaxWidth(.39f).clip(RoundedCornerShape(50)).background(yellow).padding(7.dp))
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(R.string.home_popular_categories), Modifier.weight(1f), style = type.titleLarge, fontWeight = FontWeight.Bold)
@@ -242,7 +270,7 @@ internal fun HomeScreen(name: String, recent: String, completed: List<String>, l
             style = type.titleLarge, fontWeight = FontWeight.Bold)
         Card(onClick = { openFeature(subject.id, "Start Learning") }, shape = RoundedCornerShape(18.dp)) {
             Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                StudyArt(tile(subject.id), Modifier.size(66.dp).clip(RoundedCornerShape(14.dp)).background(Color(pastels[tile(subject.id)])))
+                StudyArt(tile(subject.id), Modifier.size(66.dp).clip(RoundedCornerShape(14.dp)).background(tileBackground(tile(subject.id))))
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(stringResource(subject.title), fontWeight = FontWeight.Bold)
                     Text(stringResource(R.string.progress_lessons, count, lessonCount), style = type.bodySmall)

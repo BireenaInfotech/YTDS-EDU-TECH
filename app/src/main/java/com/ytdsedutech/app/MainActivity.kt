@@ -236,33 +236,35 @@ fun YTDSApp(darkMode: Boolean, onDarkModeChange: (Boolean) -> Unit) {
 
         "Home", "Categories", "Downloads", "Profile" -> {
 
-            MainAppScreen(
-                selectedTab = page,
-                recentCategory = selectedCategory,
-                completed = completedLessons,
-                openFeature = { id, feature ->
-                    selectedCategory = id
-                    selectedFeature = feature
-                    navigateTo("Detail")
-                    navigateTo("CategoryFeature")
-                },
-                onTabChange = { tab ->
-                    if (tab != page) {
-                        backStack = if (tab == "Home") arrayListOf("Home") else arrayListOf("Home", tab)
+            MaterialTheme(colorScheme = studyPreviewColors(MaterialTheme.colorScheme, darkMode)) {
+                MainAppScreen(
+                    selectedTab = page,
+                    recentCategory = selectedCategory,
+                    completed = completedLessons,
+                    openFeature = { id, feature ->
+                        selectedCategory = id
+                        selectedFeature = feature
+                        navigateTo("Detail")
+                        navigateTo("CategoryFeature")
+                    },
+                    onTabChange = { tab ->
+                        if (tab != page) {
+                            backStack = if (tab == "Home") arrayListOf("Home") else arrayListOf("Home", tab)
+                        }
+                    },
+                    onOpenPage = { target ->
+                        if (target == "Welcome") resetTo(target) else navigateTo(target)
+                    },
+                    onOpenProfilePage = { navigateTo(it) },
+                    onProfileName = studentName ?: defaultStudentName,
+                    onProfileEmail = studentEmail,
+                    savedMaterials = savedMaterials,
+                    onOpenCategory = {
+                        selectedCategory = it
+                        navigateTo("Detail")
                     }
-                },
-                onOpenPage = { target ->
-                    if (target == "Welcome") resetTo(target) else navigateTo(target)
-                },
-                onOpenProfilePage = { navigateTo(it) },
-                onProfileName = studentName ?: defaultStudentName,
-                onProfileEmail = studentEmail,
-                savedMaterials = savedMaterials,
-                onOpenCategory = {
-                    selectedCategory = it
-                    navigateTo("Detail")
-                }
-            )
+                )
+            }
         }
 
         "Settings" -> SettingsScreen(
@@ -679,7 +681,7 @@ fun MainAppScreen(
 
                 "Categories" -> CategoriesScreen(onOpenCategory)
 
-                "Downloads" -> DownloadsScreen(savedMaterials)
+                "Downloads" -> DownloadsScreen(savedMaterials) { onTabChange("Categories") }
 
                 "Profile" -> ProfileScreen(
                     studentName = onProfileName,
@@ -823,63 +825,53 @@ fun DetailOption(
 
 
 @Composable
-fun DownloadsScreen(savedMaterials: List<String>) {
-
-    Box(
-        Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-    ) {
-
+fun DownloadsScreen(savedMaterials: List<String>, onBrowse: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    val type = MaterialTheme.typography
+    Box(Modifier.fillMaxSize().background(colors.background), contentAlignment = Alignment.TopCenter) {
         Column(
-            Modifier
-                .fillMaxSize()
-                .padding(20.dp)
+            Modifier.widthIn(max = 580.dp).fillMaxWidth()
+                .verticalScroll(rememberScrollState()).padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-
-            Text(
-                stringResource(R.string.profile_downloads),
-                color = MaterialTheme.colorScheme.onSurface,
-                fontSize = 26.sp,
-                fontWeight = FontWeight.Bold
-            )
-
-            Text(
-                stringResource(R.string.downloads_subtitle),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                fontSize = 14.sp
-            )
-
-            Spacer(Modifier.height(25.dp))
-
+            Text(stringResource(R.string.profile_downloads), style = type.headlineLarge,
+                fontWeight = FontWeight.ExtraBold, color = colors.onBackground)
+            Text(stringResource(R.string.downloads_subtitle), color = colors.onSurfaceVariant)
             if (savedMaterials.isEmpty()) {
-
-                Text(
-                    stringResource(R.string.downloads_empty),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontSize = 13.sp
-                )
-
-            } else {
-
-                savedMaterials.forEach { item ->
-
-                    val parts = item.split("|", limit = 2)
-                    val categoryId = parts.first()
-                    val materialId = parts.getOrNull(1) ?: item
-                    val materialTitle = sampleMaterials[materialId]
-                        ?.let { stringResource(it) } ?: materialId
-
-                    DetailOption(
-                        stringResource(R.string.downloads_item, materialTitle, localizedCategoryTitle(categoryId))
-                    ) { }
+                Surface(shape = RoundedCornerShape(24.dp), color = colors.surface,
+                    border = BorderStroke(1.dp, colors.outlineVariant)) {
+                    Column(
+                        Modifier.fillMaxWidth().padding(24.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Surface(shape = RoundedCornerShape(22.dp), color = Color(0xFFFFE9C8)) {
+                            StudyArt(2, Modifier.size(100.dp).padding(10.dp))
+                        }
+                        Text(stringResource(R.string.downloads_empty_title), style = type.titleLarge,
+                            fontWeight = FontWeight.Bold)
+                        Button(onClick = onBrowse) { Text(stringResource(R.string.categories_title)) }
+                    }
                 }
-
-                Text(
-                    stringResource(R.string.downloads_demo_notice),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontSize = 12.sp
-                )
+            } else {
+                savedMaterials.forEach { item ->
+                    val categoryId = item.substringBefore('|')
+                    val materialId = item.substringAfter('|')
+                    val title = sampleMaterials[materialId]?.let { stringResource(it) } ?: materialId
+                    Surface(shape = RoundedCornerShape(16.dp), color = colors.surface) {
+                        Row(Modifier.fillMaxWidth().padding(14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Icon(painterResource(R.drawable.ic_profile_document), null, tint = colors.primary)
+                            Column {
+                                Text(title, style = type.titleMedium)
+                                Text(localizedCategoryTitle(categoryId), color = colors.onSurfaceVariant)
+                            }
+                        }
+                    }
+                }
+                Text(stringResource(R.string.downloads_demo_notice), color = colors.onSurfaceVariant,
+                    style = type.bodySmall)
             }
         }
     }
