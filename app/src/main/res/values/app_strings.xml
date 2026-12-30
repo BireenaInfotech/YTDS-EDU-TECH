@@ -156,7 +156,7 @@
     <string name="feature_start_learning">Start Learning</string>
     <string name="feature_practice_test">Practice Test</string>
     <string name="feature_study_materials">Study Materials</string>
-    <string name="feature_previous_questions">Previous Questions</string>
+    <string name="feature_previous_questions">Previous Year Questions</string>
     <string name="feature_progress">My Progress</string>
     <string name="lesson_intro">Introduction and basics</string>
     <string name="lesson_concepts">Important concepts</string>
@@ -213,4 +213,5 @@
     <string name="home_search_results">Search results</string>
     <string name="home_search_empty">No matching categories</string>
     <string name="home_search_hint">Try a different subject or keyword.</string>
+    <string name="paid_pdf_unavailable">Access to paid PDFs is coming soon.</string>
 </resources>

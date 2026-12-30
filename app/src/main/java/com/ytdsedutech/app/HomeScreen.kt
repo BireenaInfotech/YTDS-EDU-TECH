@@ -264,9 +264,10 @@ internal fun HomeScreen(name: String, recent: String, completed: List<String>, l
             TextButton(onClick = onSeeAll) { Text(stringResource(R.string.home_see_all)) }
         }
         CategoryTiles(shortcuts.map { id -> learningCategories.first { it.id == id } }, true, onOpenCategory)
-        val subject = learningCategories.first { it.id == recent.ifBlank { "Science" } }
+        val recentSubject = learningCategories.find { it.id == recent && "Start Learning" in moduleFeatures(it.id) }
+        val subject = recentSubject ?: learningCategories.first { it.id == "Science" }
         val count = completed.count { it.startsWith(subject.id + "|") }
-        Text(stringResource(if (recent.isBlank()) R.string.feature_start_learning else R.string.study_continue),
+        Text(stringResource(if (recentSubject == null) R.string.feature_start_learning else R.string.study_continue),
             style = type.titleLarge, fontWeight = FontWeight.Bold)
         Card(onClick = { openFeature(subject.id, "Start Learning") }, shape = RoundedCornerShape(18.dp)) {
             Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {

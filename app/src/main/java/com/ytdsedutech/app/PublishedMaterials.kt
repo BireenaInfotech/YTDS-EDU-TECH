@@ -132,16 +132,18 @@ internal fun PublishedMaterials(category: String) {
         }
     }
 
+    val pdfOnly = category == "Free PDFs" || category == "Paid PDFs"
+    val paid = category == "Paid PDFs"
     var filter by remember(category) { mutableIntStateOf(0) }
     Spacer(Modifier.height(12.dp))
-    StudyFilters(listOf(R.string.study_all, R.string.study_pdf, R.string.study_images, R.string.study_notes), filter) { filter = it }
+    if (!pdfOnly) StudyFilters(listOf(R.string.study_all, R.string.study_pdf, R.string.study_images, R.string.study_notes), filter) { filter = it }
     Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
         Text(stringResource(R.string.study_latest), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium,
             color = MaterialTheme.colorScheme.onSurface)
         TextButton(onClick = { refresh++ }, enabled = !loading) { Text(stringResource(R.string.api_materials_refresh)) }
     }
     val visible = materials.filter {
-        when (filter) {
+        when (if (pdfOnly) 1 else filter) {
             1 -> it.mimeType == "application/pdf"
             2 -> it.mimeType.startsWith("image/")
             3 -> it.mimeType.startsWith("text/")
@@ -149,8 +151,9 @@ internal fun PublishedMaterials(category: String) {
         }
     }
     if (visible.isEmpty()) Text(stringResource(message ?: R.string.study_no_files), color = MaterialTheme.colorScheme.onSurfaceVariant)
+    if (paid && visible.isNotEmpty()) Text(stringResource(R.string.paid_pdf_unavailable), color = MaterialTheme.colorScheme.onSurfaceVariant)
     visible.forEach { material ->
-        Surface(onClick = { opened = material }, color = MaterialTheme.colorScheme.background) {
+        Surface(onClick = { opened = material }, enabled = !paid, color = MaterialTheme.colorScheme.background) {
             Row(Modifier.fillMaxWidth().padding(vertical = 14.dp),
                 verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -166,7 +169,7 @@ internal fun PublishedMaterials(category: String) {
                     Text(material.title, style = MaterialTheme.typography.titleMedium)
                     Text(material.fileName, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                Text(stringResource(R.string.api_materials_open), color = MaterialTheme.colorScheme.primary)
+                if (!paid) Text(stringResource(R.string.api_materials_open), color = MaterialTheme.colorScheme.primary)
             }
         }
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)

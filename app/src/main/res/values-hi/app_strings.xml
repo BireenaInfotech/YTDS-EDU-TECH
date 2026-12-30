@@ -156,7 +156,7 @@
     <string name="feature_start_learning">पढ़ाई शुरू करें</string>
     <string name="feature_practice_test">अभ्यास टेस्ट</string>
     <string name="feature_study_materials">अध्ययन सामग्री</string>
-    <string name="feature_previous_questions">पिछले प्रश्न</string>
+    <string name="feature_previous_questions">पिछले वर्षों के प्रश्न</string>
     <string name="feature_progress">मेरी प्रगति</string>
     <string name="lesson_intro">परिचय और बुनियादी बातें</string>
     <string name="lesson_concepts">महत्त्वपूर्ण अवधारणाएँ</string>
@@ -213,4 +213,5 @@
     <string name="home_search_results">खोज परिणाम</string>
     <string name="home_search_empty">कोई श्रेणी नहीं मिली</string>
     <string name="home_search_hint">कोई दूसरा विषय या शब्द खोजें।</string>
+    <string name="paid_pdf_unavailable">सशुल्क पीडीएफ जल्द उपलब्ध होंगी।</string>
 </resources>
