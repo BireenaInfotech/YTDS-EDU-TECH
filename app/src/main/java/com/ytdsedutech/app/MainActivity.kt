@@ -267,7 +267,12 @@ fun YTDSApp(darkMode: Boolean, onDarkModeChange: (Boolean) -> Unit) {
                     savedMaterials = savedMaterials,
                     onOpenCategory = {
                         selectedCategory = it
-                        navigateTo("Detail")
+                        if (opensMaterialList(it)) {
+                            selectedFeature = "Study Materials"
+                            navigateTo("CategoryFeature")
+                        } else {
+                            navigateTo("Detail")
+                        }
                     }
                 )
             }
@@ -545,11 +550,6 @@ val learningCategories = listOf(
     ),
 
     LearningCategory(
-        "Scholarship Test", R.string.category_scholarship_test, "🎓", Purple,
-        R.string.category_scholarship_test_description
-    ),
-
-    LearningCategory(
         "Job Preparation", R.string.category_job_preparation, "💼", Teal,
         R.string.category_job_preparation_description
     ),
@@ -680,6 +680,21 @@ private val categoryFeatures = mapOf(
     "My Progress" to R.string.feature_progress
 )
 
+private val directMaterialCategories = setOf("Free PDFs", "Paid PDFs", "Previous Year Papers", "Study Notes")
+private val testCategories = setOf("Test Pass", "Book Test", "Exam Test", "NCERT Test", "Mock Test")
+private val testFeatures = listOf("Practice Test", "Previous Questions", "My Progress")
+
+internal fun opensMaterialList(category: String): Boolean = category in directMaterialCategories
+
+internal fun moduleFeatures(category: String): List<String> = when (category) {
+    in directMaterialCategories -> emptyList()
+    in testCategories -> testFeatures
+    "Daily Quiz" -> listOf("Practice Test", "My Progress")
+    "Current Affairs" -> listOf("Practice Test", "Study Materials", "My Progress")
+    // No subject-specific past papers are currently linked to these menus.
+    else -> listOf("Start Learning", "Practice Test", "Study Materials", "My Progress")
+}
+
 private val sampleLessons = mapOf(
     "Introduction and basics" to R.string.lesson_intro,
     "Important concepts" to R.string.lesson_concepts,
@@ -734,7 +749,8 @@ fun CategoryDetailScreen(
 
             Spacer(Modifier.height(25.dp))
 
-            categoryFeatures.forEach { (featureId, title) ->
+            moduleFeatures(categoryId).forEach { featureId ->
+                val title = categoryFeatures.getValue(featureId)
                 DetailOption(stringResource(title)) { onOpenFeature(featureId) }
             }
 
@@ -1244,7 +1260,7 @@ fun CategoryFeatureScreen(category: String, feature: String, completedLessons: M
         Column(Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
             TextButton(onClick = onBack) { Text(stringResource(R.string.category_back, categoryTitle), color = MaterialTheme.colorScheme.primary) }
             if (feature == "Study Materials") {
-                StudyBanner(category, stringResource(R.string.feature_study_materials))
+                StudyBanner(category, if (opensMaterialList(category)) categoryTitle else stringResource(R.string.feature_study_materials))
                 PublishedMaterials(category)
                 return@Column
             }
@@ -1376,18 +1392,20 @@ fun CategoryFeatureScreen(category: String, feature: String, completedLessons: M
                 }
 
                 "My Progress" -> {
-                    val done = sampleLessons.keys.count { "$category|$it" in completedLessons }
                     val score = quizScores[category]
-                    Text(
-                        stringResource(R.string.progress_lessons, done, sampleLessons.size),
-                        color = MaterialTheme.colorScheme.onSurface,
-                        fontSize = 18.sp
-                    )
-                    LinearProgressIndicator(
-                        progress = { done.toFloat() / sampleLessons.size },
-                        modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
-                        color = MaterialTheme.colorScheme.primary
-                    )
+                    if ("Start Learning" in moduleFeatures(category)) {
+                        val done = sampleLessons.keys.count { "$category|$it" in completedLessons }
+                        Text(
+                            stringResource(R.string.progress_lessons, done, sampleLessons.size),
+                            color = MaterialTheme.colorScheme.onSurface,
+                            fontSize = 18.sp
+                        )
+                        LinearProgressIndicator(
+                            progress = { done.toFloat() / sampleLessons.size },
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
                     val scoreLabel = if (score == null) {
                         stringResource(R.string.progress_no_score)
                     } else {

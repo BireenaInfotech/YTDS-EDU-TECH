@@ -130,8 +130,6 @@
     <string name="category_mock_test_description">पूरी अवधि के मॉक टेस्ट</string>
     <string name="category_daily_quiz">दैनिक क्विज़</string>
     <string name="category_daily_quiz_description">रोज़ के छोटे क्विज़</string>
-    <string name="category_scholarship_test">छात्रवृत्ति टेस्ट</string>
-    <string name="category_scholarship_test_description">छात्रवृत्ति परीक्षाओं का अभ्यास</string>
     <string name="category_job_preparation">नौकरी की तैयारी</string>
     <string name="category_job_preparation_description">भर्ती परीक्षाओं की तैयारी</string>
     <string name="category_study_notes">अध्ययन नोट्स</string>
@@ -140,7 +138,7 @@
     <string name="feature_start_learning">पढ़ाई शुरू करें</string>
     <string name="feature_practice_test">अभ्यास टेस्ट</string>
     <string name="feature_study_materials">अध्ययन सामग्री</string>
-    <string name="feature_previous_questions">पिछले प्रश्न</string>
+    <string name="feature_previous_questions">पिछले वर्षों के प्रश्न</string>
     <string name="feature_progress">मेरी प्रगति</string>
     <string name="lesson_intro">परिचय और बुनियादी बातें</string>
     <string name="lesson_concepts">महत्त्वपूर्ण अवधारणाएँ</string>
@@ -197,4 +195,5 @@
     <string name="home_search_results">खोज परिणाम</string>
     <string name="home_search_empty">कोई श्रेणी नहीं मिली</string>
     <string name="home_search_hint">कोई दूसरा विषय या शब्द खोजें।</string>
+    <string name="paid_pdf_unavailable">सशुल्क पीडीएफ जल्द उपलब्ध होंगी।</string>
 </resources>
