@@ -38,6 +38,7 @@
     <string name="book_empty">No books yet. Books uploaded from the Admin Panel will appear here.</string>
     <string name="book_generate_hi">GENERATE IN HINDI</string>
     <string name="book_generate_en">GENERATE IN ENGLISH</string>
+    <string name="quiz_choose">Tap a quiz, then choose the language.</string>
     <string name="reader_choose">Tap an item to read it or take a test.</string>
     <string name="reader_empty">Nothing here yet. Files published from the Admin Panel will appear here.</string>
     <string name="reader_details">Read • %1$d MCQs • %2$d min</string>

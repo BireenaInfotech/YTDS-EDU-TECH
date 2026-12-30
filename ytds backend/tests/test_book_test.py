@@ -45,12 +45,19 @@ class FakeGroq:
 
     def __init__(self):
         self.calls = []
+        self.checks = []  # answer checks: the questions sent
+        self.check = lambda asked: [{"id": q["id"], "working": "", "answer": "B"} for q in asked]
         self.status = 200
 
     def __call__(self, request: httpx.Request) -> httpx.Response:
         if self.status != 200:
             return httpx.Response(self.status, json={"error": "x"})
         body = json.loads(request.content)
+        if body["messages"][0]["content"] == generator.CHECK_PROMPT:
+            asked = body["messages"][1]["content"]
+            self.checks.append(asked)
+            content = json.dumps({"answers": self.check(json.loads(asked))})
+            return httpx.Response(200, json={"choices": [{"message": {"content": content}}]})
         self.calls.append(body)
         hindi = "Hindi" in body["messages"][0]["content"]
         user = body["messages"][1]["content"]
@@ -622,3 +629,49 @@ def test_subjects_have_their_own_section_and_languages(client, store, groq):
     english = next(i for i in store.books if i.startswith("eng-"))
     assert client.post(f"/api/book-test/books/{english}/attempts?lang=hi", headers=AUTH).status_code == 422
     assert client.get("/api/book-test/books?section=maths", headers=AUTH).status_code == 422
+
+
+@pytest.mark.parametrize("category, section, questions, seconds, readable", [
+    ("Mathematics", "mathematics", 30, 1800, True),
+    ("Computer Knowledge", "computer-knowledge", 30, 1800, True),
+    ("Job Preparation", "job-preparation", 30, 1800, True),
+    ("NCERT Test", "ncert", 30, 1800, False),
+    ("Daily Quiz", "daily-quiz", 10, 600, False),
+])
+def test_remaining_categories(client, store, monkeypatch, category, section, questions, seconds, readable):
+    monkeypatch.setenv("ADMIN_API_URL", "")  # a readable file then gives 503, any other 404
+    _sync(store, [_material("b"), dict(_material("m"), category=category)])
+    item, = client.get(f"/api/book-test/books?section={section}", headers=AUTH).json()
+    assert item["title"] == "m"
+    attempt = _start(client, item["id"])
+    assert (len(attempt["questions"]), attempt["remaining_seconds"]) == (questions, seconds)
+    client.post(f"/api/book-test/attempts/{attempt['attempt_id']}/submit", json={"answers": {}}, headers=AUTH)
+    assert client.get(f"/api/book-test/progress?section={section}", headers=AUTH).json()["tests_taken"] == 1
+    assert client.get("/api/book-test/progress?section=book", headers=AUTH).json()["tests_taken"] == 0
+    assert client.get(f"/api/book-test/books/{item['id']}/file", headers=AUTH).status_code == (503 if readable else 404)
+
+
+def test_maths_questions_with_a_disputed_answer_are_dropped(client, store, monkeypatch, groq):
+    """The check says A for the first question of each batch; the generator said B."""
+    monkeypatch.setattr(groq, "check", lambda asked: [
+        {"id": q["id"], "working": "", "answer": "A" if q["id"] == 1 else "B"} for q in asked])
+    _sync(store, [dict(_material("m"), category="Mathematics")])
+    _start(client, "math-m")
+    texts = [q["text"] for q in store._questions("math-m", "en")]
+    assert texts and not [t for t in texts if "-0:" in t]
+    assert "correct" not in groq.checks[0] and '"answer"' not in groq.checks[0]
+
+
+def test_maths_questions_are_never_saved_unchecked(client, store, monkeypatch, groq):
+    monkeypatch.setattr(groq, "check", lambda asked: None)
+    _sync(store, [dict(_material("m"), category="Mathematics")])
+    r = client.post("/api/book-test/books/math-m/attempts", headers=AUTH)
+    assert r.status_code >= 500 and store._questions("math-m", "hi") == []
+
+
+def test_section_prefixes_do_not_overlap():
+    from book_test.store import SECTIONS
+
+    prefixes = [s.id_prefix for s in SECTIONS.values() if s.id_prefix]
+    assert len(prefixes) == len(SECTIONS) - 1
+    assert not [(a, b) for a in prefixes for b in prefixes if a != b and a.startswith(b)]

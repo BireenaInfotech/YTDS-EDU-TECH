@@ -272,6 +272,35 @@ def test_sync_imports_and_holds_back_incomplete_files(store):
     assert again.skipped == 2  # unchanged versions are not downloaded again
 
 
+def test_mock_test_and_test_pass_are_separate_from_exam_test(client, store):
+    content = (ROOT / "sample_test_bilingual.csv").read_bytes()
+    sections = {"exam": "Exam Test", "mock": "Mock Test", "test-pass": "Test Pass"}
+    materials = [{"id": s, "title": c, "category": c, "published": True, "updated": 5,
+                  "file": {"url": "/f.csv", "name": "f.csv", "type": "text/csv"}} for s, c in sections.items()]
+
+    def sync():
+        store.sync_from_admin("http://admin.local", http=httpx.Client(
+            transport=_admin_transport(materials, {"http://admin.local/f.csv": content})))
+
+    def ids(section):
+        return [t["id"] for t in client.get(f"/api/exam-test/tests?section={section}", headers=AUTH).json()]
+
+    def taken(section):
+        return client.get(f"/api/exam-test/progress?section={section}", headers=AUTH).json()["tests_taken"]
+
+    sync()
+    assert [ids(s) for s in sections] == [["exam"], ["mock"], ["test-pass"]]
+    assert [t["id"] for t in client.get("/api/exam-test/tests", headers=AUTH).json()] == ["exam"]
+    attempt = _start(client, "mock")
+    client.post(f"/api/exam-test/attempts/{attempt['attempt_id']}/submit", json={"answers": {}}, headers=AUTH)
+    assert [taken(s) for s in sections] == [0, 1, 0]
+    assert client.get("/api/exam-test/tests?section=other", headers=AUTH).status_code == 422
+
+    materials[1].update(category="Test Pass", updated=6)  # moved in the Admin Panel
+    sync()
+    assert ids("mock") == [] and sorted(ids("test-pass")) == ["mock", "test-pass"]
+
+
 # --- PDF files from the Admin Panel -----------------------------------------
 # tests/fixtures/*.pdf were printed from a browser (like a teacher's Word/Chrome
 # export): sample_test_hindi.pdf is sample_test_hindi.txt as a PDF.

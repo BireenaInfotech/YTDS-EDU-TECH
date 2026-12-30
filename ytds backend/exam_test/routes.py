@@ -28,11 +28,12 @@ from .models import (
     SubmitAnswersIn,
     SyncResultOut,
 )
-from .store import ExamService, SupabaseExamStore
+from .store import EXAM_SECTIONS, ExamService, SupabaseExamStore
 
 router = APIRouter(prefix="/api/exam-test", tags=["Exam Test"])
 
 Lang = Literal["hi", "en"]
+SectionName = Literal[tuple(EXAM_SECTIONS)]
 TestId = Annotated[str, Path(min_length=1, max_length=100, pattern=r"^[A-Za-z0-9_\-]+$")]
 AttemptId = Annotated[
     str,
@@ -66,13 +67,13 @@ StudentId = Annotated[str, Depends(get_student_id)]
 
 
 @router.get("/tests", response_model=List[ExamTestSummary])
-def list_exam_tests(store: Store, _student: StudentId):
-    return store.list_tests()
+def list_exam_tests(store: Store, _student: StudentId, section: SectionName = Query("exam")):
+    return store.list_tests(section)
 
 
 @router.get("/progress", response_model=ProgressOut)
-def my_progress(store: Store, student_id: StudentId):
-    return store.progress(student_id)
+def my_progress(store: Store, student_id: StudentId, section: SectionName = Query("exam")):
+    return store.progress(student_id, section)
 
 
 @router.post("/tests/{test_id}/attempts", response_model=ExamAttemptOut, status_code=201)

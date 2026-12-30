@@ -52,7 +52,7 @@ internal fun ProgressScreen(
         result = null
         val api = RetrofitClient.apiService
         result = AuthRepository(api, context).withAuth { token ->
-            kind.section?.let { api.getBookProgress(token, it) } ?: api.getExamProgress(token)
+            if (kind.isAi) api.getBookProgress(token, kind.section) else api.getExamProgress(token, kind.section)
         }
     }
 

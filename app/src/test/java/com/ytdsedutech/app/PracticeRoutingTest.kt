@@ -18,6 +18,8 @@ class PracticeRoutingTest {
         assertEquals(PracticeKind.entries.size, PracticeKind.entries.map { it.section }.toSet().size)
         assertEquals(PracticeKind.REASONING, practiceKindFor("Reasoning", "Start Learning"))
         assertNull(practiceKindFor("Exam Test", "Start Learning"))
-        assertNull(practiceKindFor("Mathematics", "Practice Test"))
+        assertNull(practiceKindFor("Daily Quiz", "Start Learning"))
+        // Only lists of files, no tests.
+        assertNull(practiceKindFor("Free PDFs", "Practice Test"))
     }
 }

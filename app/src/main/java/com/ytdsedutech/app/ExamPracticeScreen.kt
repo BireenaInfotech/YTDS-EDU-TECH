@@ -123,14 +123,15 @@ internal fun PracticeTestScreen(kind: PracticeKind, category: String, onBack: ()
 
                 is ExamUiState.TestList ->
                     when (kind) {
-                        PracticeKind.BOOK ->
+                        PracticeKind.BOOK, PracticeKind.NCERT ->
                             BookListContent(s.tests, covers, starting, message) { book, l -> vm.start(book, l) }
-                        PracticeKind.EXAM ->
+                        PracticeKind.EXAM, PracticeKind.MOCK, PracticeKind.TEST_PASS ->
                             TestListContent(s.tests, lang, busy, message, vm::setLang) { vm.start(it) }
                         else ->
                             ReadableFileList(
                                 s.tests, covers, starting, message,
-                                showDates = kind == PracticeKind.CURRENT_AFFAIRS, onRead = vm::read
+                                showDates = kind == PracticeKind.CURRENT_AFFAIRS || kind == PracticeKind.DAILY_QUIZ,
+                                onRead = if (kind.readable) vm::read else null
                             ) { item, l -> vm.start(item, l) }
                     }
 

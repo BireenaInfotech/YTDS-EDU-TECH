@@ -47,10 +47,11 @@ internal fun ReadableFileList(
     starting: Pair<String, String>?,
     message: String?,
     showDates: Boolean,
-    onRead: (ExamTestSummary) -> Unit,
+    /** Null: the file is only for taking a test. */
+    onRead: ((ExamTestSummary) -> Unit)?,
     onTest: (ExamTestSummary, String) -> Unit
 ) {
-    Text(stringResource(R.string.reader_choose), color = mutedColor)
+    Text(stringResource(if (onRead != null) R.string.reader_choose else R.string.quiz_choose), color = mutedColor)
     message?.let { Text(it, color = warningColor, modifier = Modifier.padding(vertical = 6.dp)) }
     if (items.isEmpty()) {
         Text(
@@ -89,7 +90,7 @@ internal fun ReadableFileList(
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
-                    if (canTest) stringResource(R.string.reader_details, item.question_count, (item.time_limit_seconds + 59) / 60)
+                    if (canTest) stringResource(if (onRead != null) R.string.reader_details else R.string.practice_question_count, item.question_count, (item.time_limit_seconds + 59) / 60)
                     else stringResource(R.string.reader_read_only),
                     color = mutedColor,
                     fontSize = 12.sp
@@ -107,7 +108,7 @@ internal fun ReadableFileList(
                 )
             }
         } else if (openedId == item.id) {
-            PremiumButton(stringResource(R.string.reader_read), { onRead(item) }, enabled = starting == null)
+            onRead?.let { read -> PremiumButton(stringResource(R.string.reader_read), { read(item) }, enabled = starting == null) }
             if (canTest) {
                 listOf("hi" to R.string.reader_test_hi, "en" to R.string.reader_test_en).forEach { (lang, label) ->
                     if (item.langs == null || lang in item.langs) {

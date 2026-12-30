@@ -38,6 +38,8 @@ DEFAULT_TIME_LIMIT_SECONDS = int(os.environ.get("EXAM_TIME_LIMIT_SECONDS", "2400
 # over a slow network.
 SUBMIT_GRACE_SECONDS = 30
 RECENT_ATTEMPTS = 20
+# App categories whose tests are uploaded with their answer key -> name in the Admin Panel.
+EXAM_SECTIONS = {"exam": "Exam Test", "mock": "Mock Test", "test-pass": "Test Pass"}
 IST = timezone(timedelta(hours=5, minutes=30))
 MAX_FILE_BYTES = 10 * 1024 * 1024
 
@@ -84,14 +86,14 @@ class ExamService:
 
     # --- storage interface -------------------------------------------------
 
-    def _published_tests(self) -> List[Dict[str, Any]]: ...
+    def _published_tests(self, category: str) -> List[Dict[str, Any]]: ...
     def _question_counts(self, test_ids: List[str]) -> Dict[str, int]: ...
     def _get_test(self, test_id: str) -> Optional[Dict[str, Any]]: ...
     def _get_questions(self, test_id: str) -> List[Dict[str, Any]]: ...
     def _insert_attempt(self, row: Dict[str, Any]) -> None: ...
     def _get_attempt(self, attempt_id: str) -> Optional[Dict[str, Any]]: ...
     def _finished_attempts(self, user_id: str) -> List[Dict[str, Any]]:
-        """The student's submitted attempts with their test's title, newest first."""
+        """The student's submitted attempts with their test's title and category, newest first."""
     def _finish_attempt(self, attempt_id: str, update: Dict[str, Any]) -> bool:
         """Apply ``update`` only if the attempt is still in progress. True if applied."""
     def _test_meta(self) -> Dict[str, Dict[str, Any]]: ...
@@ -101,8 +103,8 @@ class ExamService:
 
     # --- student endpoints -------------------------------------------------
 
-    def list_tests(self) -> List[ExamTestSummary]:
-        tests = self._published_tests()
+    def list_tests(self, section: str = "exam") -> List[ExamTestSummary]:
+        tests = self._published_tests(EXAM_SECTIONS[section])
         counts = self._question_counts([t["id"] for t in tests]) if tests else {}
         return [
             ExamTestSummary(
@@ -115,8 +117,9 @@ class ExamService:
             if counts.get(t["id"], 0) > 0  # never show a test with no questions
         ]
 
-    def progress(self, user_id: str) -> ProgressOut:
-        return summarize_attempts(self._finished_attempts(user_id))
+    def progress(self, user_id: str, section: str = "exam") -> ProgressOut:
+        category = EXAM_SECTIONS[section]
+        return summarize_attempts([a for a in self._finished_attempts(user_id) if a["category"] == category])
 
     def start_attempt(self, test_id: str, user_id: str, lang: str = "hi") -> ExamAttemptOut:
         test = self._get_test(test_id)
@@ -251,7 +254,7 @@ class ExamService:
         )
 
     def sync_from_admin(self, admin_api_url: str, http: Optional[httpx.Client] = None) -> SyncResultOut:
-        """Import published "Exam Test" materials from the Admin Panel.
+        """Import published materials of every category in EXAM_SECTIONS from the Admin Panel.
 
         Run on demand (POST /api/exam-test/admin/sync), never on a student
         request. Synced tests no longer published there are hidden. A material whose file has any incomplete question is saved
@@ -278,7 +281,8 @@ class ExamService:
             for item in materials:
                 if not isinstance(item, dict):
                     continue
-                if item.get("category") != "Exam Test" or not item.get("published"):
+                category = item.get("category")
+                if category not in EXAM_SECTIONS.values() or not item.get("published"):
                     continue
                 test_id = str(item.get("id") or "").strip()
                 if not test_id:
@@ -308,7 +312,7 @@ class ExamService:
                     {
                         "id": test_id,
                         "title": str(item.get("title") or "Untitled Test")[:200],
-                        "category": "Exam Test",
+                        "category": category,
                         "source_file_url": file_url,
                         "time_limit_seconds": DEFAULT_TIME_LIMIT_SECONDS,
                         "is_published": bool(questions) and not needs_review,
@@ -366,11 +370,12 @@ class SupabaseExamStore(ExamService):
             client = get_admin_supabase()
         self.db = client
 
-    def _published_tests(self):
+    def _published_tests(self, category):
         return (
             self.db.table("exam_tests")
             .select("id, title, time_limit_seconds, is_published")
             .eq("is_published", True)
+            .eq("category", category)
             .order("created_at", desc=True)
             .execute()
             .data
@@ -408,10 +413,12 @@ class SupabaseExamStore(ExamService):
 
     def _finished_attempts(self, user_id):
         rows = (self.db.table("exam_attempts")
-                .select("score, total_questions, status, submitted_at, exam_tests(title)")
+                .select("score, total_questions, status, submitted_at, exam_tests(title, category)")
                 .eq("user_id", user_id).neq("status", "in_progress")
                 .order("submitted_at", desc=True).limit(1000).execute().data) or []
-        return [dict(r, title=(r.get("exam_tests") or {}).get("title") or "Exam Test") for r in rows]
+        tests = [r.get("exam_tests") or {} for r in rows]
+        return [dict(r, title=t.get("title") or "Exam Test", category=t.get("category") or "Exam Test")
+                for r, t in zip(rows, tests)]
 
     def _insert_attempt(self, row):
         self.db.table("exam_attempts").insert(row).execute()
@@ -465,8 +472,8 @@ class InMemoryExamStore(ExamService):
         self.attempts: Dict[str, Dict[str, Any]] = {}
         self._order = 0
 
-    def _published_tests(self):
-        rows = [t for t in self.tests.values() if t.get("is_published")]
+    def _published_tests(self, category):
+        rows = [t for t in self.tests.values() if t.get("is_published") and t["category"] == category]
         return sorted(rows, key=lambda t: t["_order"], reverse=True)
 
     def _question_counts(self, test_ids):
@@ -482,7 +489,7 @@ class InMemoryExamStore(ExamService):
         self.attempts[row["id"]] = dict(row)
 
     def _finished_attempts(self, user_id):
-        rows = [dict(a, title=self.tests[a["test_id"]]["title"]) for a in self.attempts.values()
+        rows = [dict(a, title=self.tests[a["test_id"]]["title"], category=self.tests[a["test_id"]]["category"]) for a in self.attempts.values()
                 if a["user_id"] == user_id and a["status"] != "in_progress"]
         return sorted(rows, key=lambda a: a["submitted_at"], reverse=True)
 
