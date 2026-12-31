@@ -91,7 +91,7 @@ fun ProfileScreen(
                 .padding(18.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            ProfilePhoto()
+            ProfilePhoto(studentEmail)
             Spacer(Modifier.width(16.dp))
             Column(Modifier.weight(1f)) {
                 Text(studentName, color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
@@ -262,6 +262,15 @@ fun EditProfileScreen(
     }
 
     ProfilePage(R.string.profile_edit, requestBack) {
+        Column(
+            Modifier.fillMaxWidth().padding(bottom = 16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            ProfilePhoto(email, size = 96.dp, background = ProfileTeal)
+            Text(stringResource(R.string.profile_photo_hint), color = MaterialTheme.colorScheme.onSurfaceVariant,
+                fontSize = 13.sp)
+        }
         ProfilePanel {
             Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 ProfileInput(R.string.field_full_name, name, error = if (submitted && invalidName) R.string.profile_name_required else null) {
