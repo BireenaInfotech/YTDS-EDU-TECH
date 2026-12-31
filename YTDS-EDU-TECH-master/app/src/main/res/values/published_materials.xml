@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="api_materials_loading">Loading study materials…</string>
+    <string name="api_materials_empty">No published materials in this category yet.</string>
+    <string name="api_materials_error">Couldn’t load materials. Check your connection and refresh.</string>
+    <string name="api_materials_refresh">Refresh materials</string>
+    <string name="api_materials_open">Open</string>
+    <string name="api_materials_opening">Opening file…</string>
+    <string name="api_materials_unavailable">This material is no longer published. Close the preview and refresh.</string>
+    <string name="api_materials_open_error">Couldn’t open the file. Close the preview and try again.</string>
+    <string name="api_materials_close">Close file</string>
+    <string name="api_materials_preview_error">This file couldn’t be displayed.</string>
+    <string name="api_materials_preview_loading">Loading preview…</string>
+    <string name="api_materials_pdf_page">PDF page %1$d</string>
+    <string name="api_materials_page">Page %1$d of %2$d</string>
+    <string name="api_materials_previous">Previous</string>
+    <string name="api_materials_next">Next</string>
+    <string name="api_materials_truncated">Preview truncated.</string>
+</resources>
