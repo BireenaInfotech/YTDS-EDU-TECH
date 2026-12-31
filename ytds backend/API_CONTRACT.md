@@ -463,3 +463,17 @@ Responses use the same shapes as Exam Test.
 | POST | `/api/book-test/books` | `multipart/form-data`: `title`, `file` (PDF or text, ≤ 50 MB), optional `id`, `publish`. Extracts and stores the book text. Scanned/garbled books are saved unpublished (`needs_review`). |
 | POST | `/api/book-test/books/{book_id}/generate?lang=hi\|en&count=40` | Pre-generate questions so students don't wait. |
 | POST | `/api/book-test/admin/sync` | Import published "Book Test" materials from `ADMIN_API_URL/api/materials`, and hide synced books no longer published there. Returns `{synced, skipped, unpublished, needs_review}`. |
+
+---
+
+## Downloads (`/api/downloads`)
+
+Study files the student can save on the phone, and the My Downloads list. Run
+`download_setup.sql` once in Supabase, and set `ADMIN_API_URL` in `.env`.
+All endpoints need `Authorization: Bearer <access_token>`.
+
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/api/downloads/materials?category=Free PDFs` | `[{id, title, category, file_name, file_type}]`. Without `category`: every downloadable file. Categories: Free PDFs, Study Notes, Previous Year Papers, and the subjects whose files can be read. Any other category gives 422. |
+| GET | `/api/downloads/materials/{id}/file` | The file, streamed with `Content-Disposition: attachment`, and `Content-Length` when the size is known. 403 Paid PDFs, 404 unknown/unpublished/not downloadable, 413 over 50 MB, 429 over 30 downloads in 10 min, 503 Admin Panel off. |
+| GET | `/api/downloads/history` | My Downloads, newest first (max 100): `[{material_id, title, category, file_name, downloaded_at}]`. A file is added after it was sent completely; downloading it again moves it to the top. |
