@@ -1,0 +1,19 @@
+<resources>
+    <string name="study_hi">Hi, %1$s 👋</string>
+    <string name="study_today">What will you learn today?</string>
+    <string name="study_challenge">Test your knowledge</string>
+    <string name="study_start">Start quiz</string>
+    <string name="study_continue">Continue learning</string>
+    <string name="study_all">All</string>
+    <string name="study_subjects">Subjects</string>
+    <string name="study_exams">Exam prep</string>
+    <string name="study_resources">Resources</string>
+    <string name="study_pdf">PDFs</string>
+    <string name="study_images">Images</string>
+    <string name="study_notes">Notes</string>
+    <string name="study_latest">Latest resources</string>
+    <string name="study_no_files">No files match this filter.</string>
+    <string name="auth_show">Show</string>
+    <string name="auth_hide">Hide</string>
+    <string name="downloads_empty_title">No downloads yet</string>
+</resources>

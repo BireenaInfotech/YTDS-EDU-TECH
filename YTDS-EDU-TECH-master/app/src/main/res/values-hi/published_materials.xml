@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="api_materials_loading">अध्ययन सामग्री लोड हो रही है…</string>
+    <string name="api_materials_empty">इस श्रेणी में अभी कोई प्रकाशित सामग्री नहीं है।</string>
+    <string name="api_materials_error">सामग्री लोड नहीं हो सकी। कनेक्शन जाँचें और फिर से लोड करें।</string>
+    <string name="api_materials_refresh">सामग्री फिर से लोड करें</string>
+    <string name="api_materials_open">खोलें</string>
+    <string name="api_materials_opening">फ़ाइल खुल रही है…</string>
+    <string name="api_materials_unavailable">यह सामग्री अब प्रकाशित नहीं है। पूर्वावलोकन बंद करके फिर से लोड करें।</string>
+    <string name="api_materials_open_error">फ़ाइल नहीं खुल सकी। पूर्वावलोकन बंद करके फिर कोशिश करें।</string>
+    <string name="api_materials_close">फ़ाइल बंद करें</string>
+    <string name="api_materials_preview_error">यह फ़ाइल दिखाई नहीं जा सकी।</string>
+    <string name="api_materials_preview_loading">पूर्वावलोकन लोड हो रहा है…</string>
+    <string name="api_materials_pdf_page">PDF पृष्ठ %1$d</string>
+    <string name="api_materials_page">पृष्ठ %1$d / %2$d</string>
+    <string name="api_materials_previous">पिछला</string>
+    <string name="api_materials_next">अगला</string>
+    <string name="api_materials_truncated">पूर्वावलोकन अधूरा है।</string>
+</resources>
