@@ -8,6 +8,8 @@ from app.routes.auth import router as auth_router
 from book_test.routes import router as book_test_router
 from downloads.routes import router as downloads_router
 from exam_test.routes import router as exam_test_router
+from notifications.routes import router as notifications_router
+from support.routes import router as support_router
 
 logging.basicConfig(level=logging.INFO)
 
@@ -44,6 +46,10 @@ app.include_router(book_test_router)
 
 # Study files students can save on their phone, and My Downloads
 app.include_router(downloads_router)
+
+# Help & Support messages, and the Notifications list
+app.include_router(support_router)
+app.include_router(notifications_router)
 
 
 @app.get("/")

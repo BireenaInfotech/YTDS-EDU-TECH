@@ -477,3 +477,20 @@ All endpoints need `Authorization: Bearer <access_token>`.
 | GET | `/api/downloads/materials?category=Free PDFs` | `[{id, title, category, file_name, file_type}]`. Without `category`: every downloadable file. Categories: Free PDFs, Study Notes, Previous Year Papers, and the subjects whose files can be read. Any other category gives 422. |
 | GET | `/api/downloads/materials/{id}/file` | The file, streamed with `Content-Disposition: attachment`, and `Content-Length` when the size is known. 403 Paid PDFs, 404 unknown/unpublished/not downloadable, 413 over 50 MB, 429 over 30 downloads in 10 min, 503 Admin Panel off. |
 | GET | `/api/downloads/history` | My Downloads, newest first (max 100): `[{material_id, title, category, file_name, downloaded_at}]`. A file is added after it was sent completely; downloading it again moves it to the top. |
+
+---
+
+## Help & Support (`/api/support`) and Notifications (`/api/notifications`)
+
+Run `support_notifications_setup.sql` once in Supabase. All endpoints need
+`Authorization: Bearer <access_token>`. Times are milliseconds since 1970 (UTC).
+
+| Method | Path | Notes |
+|---|---|---|
+| POST | `/api/support/messages` | Body `{subject (1-120), message (1-2000)}`. 201 with the saved message, 422 empty/too long, 429 over 5 messages per hour. |
+| GET | `/api/support/messages` | The student's own messages, newest first (max 50): `[{id, subject, message, reply, created_ms, replied_ms}]`. |
+| GET | `/api/notifications` | Last 30 days, newest first (max 50): `[{id, kind, title, body, category, created_ms}]`. `kind` is `announcement`, `material` (new or updated file in the Admin Panel; `category` is set) or `reply` (support answer). If the Admin Panel is off, only `material` items are missing. |
+
+For the team, in the Supabase Table Editor:
+- **Answer a student:** `support_messages` -> fill in `reply`. `replied_at` is set automatically.
+- **Send news to everyone:** add a row to `announcements` (`title`, `body`).

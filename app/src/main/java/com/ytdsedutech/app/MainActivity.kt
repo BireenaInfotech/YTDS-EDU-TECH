@@ -16,6 +16,7 @@ import com.ytdsedutech.app.ui.viewmodel.AuthViewModel
 import androidx.compose.ui.geometry.Offset
 import android.os.Bundle
 import android.content.Context
+import android.content.Intent
 import androidx.core.view.WindowCompat
 import com.ytdsedutech.app.ui.theme.YTDSEDUTECHTheme
 import androidx.annotation.StringRes
@@ -86,8 +87,17 @@ private val GlossyGradient = Brush.linearGradient(
 // --------------------------------------------------
 
 class MainActivity : AppCompatActivity() {
+    /** The student tapped a phone notification. */
+    private var openNotifications by mutableStateOf(false)
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        if (intent.getBooleanExtra(OPEN_NOTIFICATIONS, false)) openNotifications = true
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        openNotifications = savedInstanceState == null && intent.getBooleanExtra(OPEN_NOTIFICATIONS, false)
 
         val appearance = getSharedPreferences("appearance", Context.MODE_PRIVATE)
         setContent {
@@ -106,11 +116,17 @@ class MainActivity : AppCompatActivity() {
                         onDarkModeChange = { enabled ->
                             darkMode = enabled
                             appearance.edit().putBoolean("dark_mode", enabled).apply()
-                        }
+                        },
+                        openNotifications = openNotifications,
+                        onNotificationsOpened = { openNotifications = false }
                     )
                 }
             }
         }
+    }
+
+    companion object {
+        const val OPEN_NOTIFICATIONS = "open_notifications"
     }
 }
 
@@ -151,7 +167,12 @@ fun AppLogo(size: androidx.compose.ui.unit.Dp = 78.dp) {
 // --------------------------------------------------
 
 @Composable
-fun YTDSApp(darkMode: Boolean, onDarkModeChange: (Boolean) -> Unit) {
+fun YTDSApp(
+    darkMode: Boolean,
+    onDarkModeChange: (Boolean) -> Unit,
+    openNotifications: Boolean = false,
+    onNotificationsOpened: () -> Unit = {}
+) {
 
     var backStack by rememberSaveable { mutableStateOf(arrayListOf("Splash")) }
     val page = backStack.last()
@@ -190,6 +211,7 @@ fun YTDSApp(darkMode: Boolean, onDarkModeChange: (Boolean) -> Unit) {
     }
     fun logout(target: String = "Welcome") {
         auth.logout()
+        NotificationWorker.clear(context)
         resetTo(target)
     }
     val defaultStudentName = stringResource(R.string.profile_default_name)
@@ -213,6 +235,25 @@ fun YTDSApp(darkMode: Boolean, onDarkModeChange: (Boolean) -> Unit) {
         } else if (page !in listOf("Welcome", "Login", "Register") && profile == null) {
             // Android restarted the app on an inner page: check the session again.
             if (!auth.startSession()) resetTo("Welcome")
+        }
+    }
+    val notifications = notificationsViewModel()
+    val notificationsState by notifications.state.collectAsStateWithLifecycle()
+    val loggedIn = page !in listOf("Splash", "Welcome", "Login", "Register")
+    LaunchedEffect(page) { if (page == "Home") notifications.load(reading = false) }
+    LaunchedEffect(openNotifications, loggedIn) {
+        if (openNotifications && loggedIn) {
+            navigateTo("Notifications")
+            onNotificationsOpened()
+        }
+    }
+    fun openCategory(id: String) {
+        selectedCategory = id
+        if (opensMaterialList(id)) {
+            selectedFeature = "Study Materials"
+            navigateTo("CategoryFeature")
+        } else {
+            navigateTo("Detail")
         }
     }
 
@@ -263,15 +304,8 @@ fun YTDSApp(darkMode: Boolean, onDarkModeChange: (Boolean) -> Unit) {
                     onOpenProfilePage = { navigateTo(it) },
                     onProfileName = studentName ?: defaultStudentName,
                     onProfileEmail = studentEmail,
-                    onOpenCategory = {
-                        selectedCategory = it
-                        if (opensMaterialList(it)) {
-                            selectedFeature = "Study Materials"
-                            navigateTo("CategoryFeature")
-                        } else {
-                            navigateTo("Detail")
-                        }
-                    }
+                    unreadNotifications = notificationsState.unread,
+                    onOpenCategory = { openCategory(it) }
                 )
             }
         }
@@ -284,7 +318,11 @@ fun YTDSApp(darkMode: Boolean, onDarkModeChange: (Boolean) -> Unit) {
             onLogout = { logout() }
         )
 
-        "Notifications" -> NotificationsScreen(onBack = goBack)
+        "Notifications" -> NotificationsScreen(
+            onOpenCategory = { openCategory(it) },
+            onOpenSupport = { navigateTo("HelpSupport") },
+            onBack = goBack
+        )
 
         "Detail" -> CategoryDetailScreen(
             categoryId = selectedCategory,
@@ -572,6 +610,7 @@ fun MainAppScreen(
     onOpenProfilePage: (String) -> Unit,
     onProfileName: String,
     onProfileEmail: String,
+    unreadNotifications: Int,
     onOpenCategory: (String) -> Unit
 ) {
 
@@ -629,6 +668,7 @@ fun MainAppScreen(
                     lessonCount = sampleLessons.size,
                     openFeature = openFeature,
                     onOpenCategory = onOpenCategory,
+                    unreadNotifications = unreadNotifications,
                     onNotifications = {
                         onOpenPage("Notifications")
                     },
@@ -801,7 +841,7 @@ fun SettingsScreen(
     onLogout: () -> Unit
 ) {
 
-    var notifications by rememberSaveable { mutableStateOf(true) }
+    val (notifications, setNotifications) = notificationSwitch()
     val locales = AppCompatDelegate.getApplicationLocales()
     val language = locales[0]?.language ?: ConfigurationCompat.getLocales(LocalConfiguration.current)[0]?.language
     val selectedLanguage = if (language == "hi") "hi" else "en"
@@ -843,10 +883,9 @@ fun SettingsScreen(
             SettingRow(
                 stringResource(R.string.profile_notifications),
                 stringResource(R.string.settings_notifications_description),
-                notifications
-            ) {
-                notifications = it
-            }
+                notifications,
+                setNotifications
+            )
 
             Spacer(Modifier.height(22.dp))
 
@@ -951,50 +990,6 @@ fun SettingRow(
 }
 
 // --------------------------------------------------
-// NOTIFICATIONS
-// --------------------------------------------------
-
-@Composable
-fun NotificationsScreen(onBack: () -> Unit) {
-
-    AppBackground {
-
-        Column(
-            Modifier
-                .fillMaxSize()
-                .padding(20.dp)
-        ) {
-
-            TextButton(onClick = onBack) {
-                Text(stringResource(R.string.settings_back), color = MaterialTheme.colorScheme.primary)
-            }
-
-            Text(
-                stringResource(R.string.notifications_title),
-                color = MaterialTheme.colorScheme.onSurface,
-                fontSize = 27.sp,
-                fontWeight = FontWeight.Bold
-            )
-
-            Spacer(Modifier.height(20.dp))
-
-            DetailOption(stringResource(R.string.notifications_welcome)) {}
-
-            DetailOption(stringResource(R.string.notifications_tests)) {}
-
-            DetailOption(stringResource(R.string.notifications_materials)) {}
-
-            Spacer(Modifier.height(20.dp))
-
-            Text(
-                stringResource(R.string.notifications_caught_up),
-                color = MaterialTheme.colorScheme.primary
-            )
-        }
-    }
-}
-
-// --------------------------------------------------
 // DISABLE ACCOUNT
 // --------------------------------------------------
 
@@ -1088,43 +1083,6 @@ fun DisableAccountScreen(
 // --------------------------------------------------
 // PROFILE DETAILS / EDIT / SUPPORT / LEGAL SCREENS
 // --------------------------------------------------
-@Composable
-fun HelpSupportScreen(onBack: () -> Unit) {
-    var subject by remember { mutableStateOf("") }
-    var message by remember { mutableStateOf("") }
-    var sent by remember { mutableStateOf(false) }
-    AppBackground {
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp)) {
-            TextButton(onClick = onBack) { Text(stringResource(R.string.settings_back), color = MaterialTheme.colorScheme.primary) }
-            Text(stringResource(R.string.profile_help_support), color = MaterialTheme.colorScheme.onSurface, fontSize = 26.sp, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.height(15.dp))
-            Text(stringResource(R.string.support_faq), color = MaterialTheme.colorScheme.primary, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-            val questionsAndAnswers = listOf(
-                R.string.support_learning_question to R.string.support_learning_answer,
-                R.string.support_test_question to R.string.support_test_answer,
-                R.string.support_download_question to R.string.support_download_answer,
-                R.string.support_sync_question to R.string.support_sync_answer
-            )
-            questionsAndAnswers.forEach { (question, answer) ->
-                Card(
-                    Modifier.fillMaxWidth().padding(vertical = 5.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)
-                ) {
-                    Column(Modifier.padding(14.dp)) {
-                        Text(stringResource(question), color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
-                        Text(stringResource(answer), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
-                    }
-                }
-            }
-            Spacer(Modifier.height(18.dp)); Text(stringResource(R.string.support_send_message), color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
-            PremiumField(subject, { subject = it }, stringResource(R.string.support_subject)); Spacer(Modifier.height(10.dp))
-            PremiumField(message, { message = it }, stringResource(R.string.support_message))
-            Spacer(Modifier.height(12.dp)); PremiumButton(stringResource(R.string.support_submit), { sent = subject.isNotBlank() && message.isNotBlank() })
-            if (sent) Text(stringResource(R.string.support_demo_notice), color = MaterialTheme.colorScheme.primary, fontSize = 12.sp)
-        }
-    }
-}
-
 @Composable
 fun LegalInfoScreen(@StringRes title: Int, onBack: () -> Unit) {
     val paragraphs = when (title) {

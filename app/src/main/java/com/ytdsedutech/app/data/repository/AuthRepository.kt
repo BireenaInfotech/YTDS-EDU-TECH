@@ -38,7 +38,6 @@ import javax.crypto.spec.GCMParameterSpec
 class AuthRepository(private val apiService: ApiService, context: Context) {
 
     private val dataStore: DataStore<Preferences> = RetrofitClient.getPrefsDataStore(context)
-    private val refreshMutex = Mutex()
 
     private object Keys {
         val ACCESS_TOKEN = stringPreferencesKey("access_token")
@@ -316,6 +315,8 @@ class AuthRepository(private val apiService: ApiService, context: Context) {
     }
 
     private companion object {
+        /** Shared: screens and the background check have their own repository, but one session. */
+        val refreshMutex = Mutex()
         const val TAG = "AuthRepository"
         const val KEY_ALIAS = "ytds_auth_key"
         const val ANDROID_KEYSTORE = "AndroidKeyStore"

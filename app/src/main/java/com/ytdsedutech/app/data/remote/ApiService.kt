@@ -86,6 +86,20 @@ interface ApiService {
     @GET("api/downloads/history")
     suspend fun getDownloadHistory(@Header("Authorization") token: String): Response<List<DownloadRecord>>
 
+    // --- Help & Support, Notifications ---
+
+    @POST("api/support/messages")
+    suspend fun sendSupportMessage(
+        @Header("Authorization") token: String,
+        @Body request: SupportMessageRequest
+    ): Response<SupportMessage>
+
+    @GET("api/support/messages")
+    suspend fun getSupportMessages(@Header("Authorization") token: String): Response<List<SupportMessage>>
+
+    @GET("api/notifications")
+    suspend fun getNotifications(@Header("Authorization") token: String): Response<List<AppNotification>>
+
     // --- Book Test -> Practice Test (AI questions generated from a book) ---
 
     @GET("api/exam-test/progress")
