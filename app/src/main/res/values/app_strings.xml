@@ -45,7 +45,6 @@
     <string name="category_demo_notice">Sample learning content is available locally. Admin-managed content will be connected in a later phase.</string>
     <string name="downloads_subtitle">Your saved study materials</string>
     <string name="downloads_empty">No materials saved yet. Open any category → Study Materials to save a sample item.</string>
-    <string name="downloads_demo_notice">Saved items are demo entries, not downloaded PDF files. Real offline files will be connected later.</string>
     <string name="notifications_title">Notifications 🔔</string>
     <string name="notifications_welcome">Welcome to YTDS EDU TECH</string>
     <string name="notifications_tests">New tests will appear here</string>

@@ -16,6 +16,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
@@ -34,6 +35,7 @@ private const val MAX_FILE_BYTES = 25 * 1024 * 1024
 private const val TEXT_PREVIEW_BYTES = 128 * 1024
 
 private data class PublishedMaterial(
+    val id: String,
     val title: String,
     val fileName: String,
     val mimeType: String,
@@ -63,7 +65,7 @@ private object MaterialsApi {
                     val file = item.optJSONObject("file") ?: continue
                     val path = publishedFilePath(item.optString("id"), file.optString("url")) ?: continue
                     val title = item.optString("title").takeIf { it.isNotBlank() } ?: continue
-                    add(PublishedMaterial(title, file.optString("name"), file.optString("type"), path))
+                    add(PublishedMaterial(item.optString("id"), title, file.optString("name"), file.optString("type"), path))
                 }
             }
         }
@@ -115,6 +117,10 @@ internal fun PublishedMaterials(category: String) {
     var loading by remember(category) { mutableStateOf(true) }
     var refresh by remember(category) { mutableIntStateOf(0) }
     var opened by remember(category) { mutableStateOf<PublishedMaterial?>(null) }
+    val downloads = downloadsViewModel()
+    val downloadState by downloads.state.collectAsStateWithLifecycle()
+    LaunchedEffect(category) { downloads.clearError() }
+    LaunchedEffect(category, refresh) { downloads.loadAvailable() }
 
     LaunchedEffect(category, refresh) {
         loading = true
@@ -152,6 +158,7 @@ internal fun PublishedMaterials(category: String) {
     }
     if (visible.isEmpty()) Text(stringResource(message ?: R.string.study_no_files), color = MaterialTheme.colorScheme.onSurfaceVariant)
     if (paid && visible.isNotEmpty()) Text(stringResource(R.string.paid_pdf_unavailable), color = MaterialTheme.colorScheme.onSurfaceVariant)
+    downloadState.error?.let { DownloadErrorText(it) }
     visible.forEach { material ->
         Surface(onClick = { opened = material }, enabled = !paid, color = MaterialTheme.colorScheme.background) {
             Row(Modifier.fillMaxWidth().padding(vertical = 14.dp),
@@ -170,6 +177,12 @@ internal fun PublishedMaterials(category: String) {
                     Text(material.fileName, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 if (!paid) Text(stringResource(R.string.api_materials_open), color = MaterialTheme.colorScheme.primary)
+            }
+        }
+        // The server decides which files may be downloaded (not Paid PDFs or tests).
+        downloadState.available[material.id]?.let { item ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                DownloadButton(item, downloadState) { downloads.download(item) }
             }
         }
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
@@ -293,7 +306,7 @@ private fun renderPdf(file: File, pageIndex: Int): FileContent {
     }
 }
 
-private fun decodeImage(file: File): Bitmap {
+internal fun decodeImage(file: File): Bitmap {
     val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
     BitmapFactory.decodeFile(file.path, options)
     if (options.outWidth < 1 || options.outHeight < 1) throw IOException("Invalid image.")
