@@ -9,6 +9,7 @@ import retrofit2.http.PATCH
 import retrofit2.http.POST
 import retrofit2.http.Path
 import retrofit2.http.Query
+import retrofit2.http.Streaming
 
 /**
  * Paths are relative (no leading "/") so they resolve against BASE_URL even if
@@ -67,6 +68,23 @@ interface ApiService {
         @Query("lang") lang: String,
         @Body request: SubmitAnswersRequest
     ): Response<ExamResult>
+
+    // --- Downloads: study files saved on the phone ---
+
+    /** Every file the student may download. */
+    @GET("api/downloads/materials")
+    suspend fun getDownloadableFiles(@Header("Authorization") token: String): Response<List<DownloadItem>>
+
+    /** Streamed: the caller must read the body off the main thread and close it. */
+    @Streaming
+    @GET("api/downloads/materials/{materialId}/file")
+    suspend fun downloadFile(
+        @Header("Authorization") token: String,
+        @Path("materialId") materialId: String
+    ): Response<okhttp3.ResponseBody>
+
+    @GET("api/downloads/history")
+    suspend fun getDownloadHistory(@Header("Authorization") token: String): Response<List<DownloadRecord>>
 
     // --- Book Test -> Practice Test (AI questions generated from a book) ---
 

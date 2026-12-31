@@ -16,4 +16,12 @@
     <string name="auth_show">दिखाएँ</string>
     <string name="auth_hide">छिपाएँ</string>
     <string name="downloads_empty_title">अभी कोई डाउनलोड नहीं है</string>
+    <string name="downloads_download">डाउनलोड करें</string>
+    <string name="downloads_saved">सहेजा गया ✓</string>
+    <string name="downloads_percent">%1$d%%</string>
+    <string name="downloads_remove">हटाएँ</string>
+    <string name="downloads_retry">फिर कोशिश करें</string>
+    <string name="downloads_not_on_phone">इस फ़ोन में नहीं हैं</string>
+    <string name="downloads_offline">डाउनलोड इतिहास लोड नहीं हो सका। इस फ़ोन में सहेजी फ़ाइलें फिर भी खुलेंगी।</string>
+    <string name="downloads_failed">डाउनलोड पूरा नहीं हुआ। इंटरनेट और खाली जगह जाँचकर फिर कोशिश करें।</string>
 </resources>

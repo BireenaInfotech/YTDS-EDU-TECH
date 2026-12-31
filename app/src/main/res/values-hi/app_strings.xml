@@ -45,7 +45,6 @@
     <string name="category_demo_notice">नमूना अध्ययन सामग्री ऐप में उपलब्ध है। एडमिन पैनल की सामग्री बाद में जोड़ी जाएगी।</string>
     <string name="downloads_subtitle">आपकी सहेजी हुई अध्ययन सामग्री</string>
     <string name="downloads_empty">अभी कोई सामग्री सहेजी नहीं गई है। नमूना सहेजने के लिए किसी श्रेणी में अध्ययन सामग्री खोलें।</string>
-    <string name="downloads_demo_notice">सहेजी गई सामग्री डेमो के लिए है। ऑफ़लाइन उपयोग के लिए पीडीएफ़ फ़ाइलें बाद में उपलब्ध होंगी।</string>
     <string name="notifications_title">सूचनाएँ 🔔</string>
     <string name="notifications_welcome">YTDS EDU TECH में आपका स्वागत है</string>
     <string name="notifications_tests">नए टेस्ट यहाँ दिखेंगे</string>

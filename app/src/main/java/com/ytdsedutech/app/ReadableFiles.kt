@@ -31,6 +31,7 @@ import com.ytdsedutech.app.ui.viewmodel.ExamViewModel
 import com.ytdsedutech.app.ui.viewmodel.coverKey
 import java.io.Closeable
 import java.io.File
+import java.io.IOException
 import java.text.ParseException
 import java.text.SimpleDateFormat
 import java.util.Locale
@@ -137,10 +138,11 @@ internal fun formatDate(iso: String?): String {
 private sealed interface Document {
     class Pdf(val pages: PdfPages) : Document
     class Plain(val paragraphs: String) : Document
+    class Picture(val image: ImageBitmap) : Document
     data object Broken : Document
 }
 
-/** Full-screen reader for a downloaded PDF or text file. */
+/** Full-screen reader for a downloaded PDF, image or text file. */
 @Composable
 internal fun FileReader(title: String, file: File, onBack: () -> Unit) {
     var document by remember(file) { mutableStateOf<Document?>(null) }
@@ -178,6 +180,12 @@ internal fun FileReader(title: String, file: File, onBack: () -> Unit) {
                         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp)
                     )
                 }
+                is Document.Picture -> Image(
+                    opened.image,
+                    contentDescription = title,
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                    contentScale = ContentScale.Fit
+                )
                 is Document.Pdf -> BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
                     val pageWidth = if (zoomed) maxWidth * 2 else maxWidth
                     Box(Modifier.fillMaxSize().horizontalScroll(rememberScrollState())) {
@@ -212,10 +220,16 @@ private fun openDocument(file: File): Document = try {
     val head = ByteArray(5)
     val read = file.inputStream().use { it.read(head) }
     if (read == 5 && head.decodeToString() == "%PDF-") Document.Pdf(PdfPages(file))
-    else Document.Plain(file.readText().removePrefix("\uFEFF"))
+    else imageOrNull(file)?.let { Document.Picture(it) } ?: Document.Plain(file.readText().removePrefix("\uFEFF"))
 } catch (_: Exception) {
     // PdfRenderer throws several unrelated types for damaged or locked files.
     Document.Broken
+}
+
+private fun imageOrNull(file: File): ImageBitmap? = try {
+    decodeImage(file).asImageBitmap()
+} catch (_: IOException) {
+    null // not an image
 }
 
 /** PdfRenderer allows one open page at a time and must not be closed during a render. */

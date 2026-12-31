@@ -204,7 +204,6 @@ fun YTDSApp(darkMode: Boolean, onDarkModeChange: (Boolean) -> Unit) {
             restore = { scores -> scores.map { (key, value) -> key to (value as Int) }.toMutableStateMap() }
         )
     ) { mutableStateMapOf<String, Int>() }
-    val savedMaterials = rememberSaveable(saver = stringListSaver) { mutableStateListOf<String>() }
 
     LaunchedEffect(Unit) {
         if (page == "Splash") {
@@ -264,7 +263,6 @@ fun YTDSApp(darkMode: Boolean, onDarkModeChange: (Boolean) -> Unit) {
                     onOpenProfilePage = { navigateTo(it) },
                     onProfileName = studentName ?: defaultStudentName,
                     onProfileEmail = studentEmail,
-                    savedMaterials = savedMaterials,
                     onOpenCategory = {
                         selectedCategory = it
                         if (opensMaterialList(it)) {
@@ -323,7 +321,6 @@ fun YTDSApp(darkMode: Boolean, onDarkModeChange: (Boolean) -> Unit) {
                     feature = selectedFeature,
                     completedLessons = completedLessons,
                     quizScores = quizScores,
-                    savedMaterials = savedMaterials,
                     onBack = goBack
                 )
             }
@@ -575,7 +572,6 @@ fun MainAppScreen(
     onOpenProfilePage: (String) -> Unit,
     onProfileName: String,
     onProfileEmail: String,
-    savedMaterials: List<String>,
     onOpenCategory: (String) -> Unit
 ) {
 
@@ -643,7 +639,7 @@ fun MainAppScreen(
 
                 "Categories" -> CategoriesScreen(onOpenCategory)
 
-                "Downloads" -> DownloadsScreen(savedMaterials) { onTabChange("Categories") }
+                "Downloads" -> DownloadsScreen { onTabChange("Categories") }
 
                 "Profile" -> ProfileScreen(
                     studentName = onProfileName,
@@ -702,14 +698,9 @@ private val sampleLessons = mapOf(
     "Revision and practice" to R.string.lesson_revision
 )
 
-private val sampleMaterials = mapOf(
-    "Quick Revision Notes" to R.string.material_revision,
-    "Important Concepts Sheet" to R.string.material_concepts,
-    "Practice Worksheet" to R.string.material_worksheet
-)
 
 @Composable
-private fun localizedCategoryTitle(categoryId: String): String {
+internal fun localizedCategoryTitle(categoryId: String): String {
     val category = learningCategories.find { it.id == categoryId }
     return category?.let { stringResource(it.title) } ?: categoryId
 }
@@ -797,64 +788,6 @@ fun DetailOption(
         }
     }
 }
-// --------------------------------------------------
-// DOWNLOADS
-// --------------------------------------------------
-
-
-@Composable
-fun DownloadsScreen(savedMaterials: List<String>, onBrowse: () -> Unit) {
-    val colors = MaterialTheme.colorScheme
-    val type = MaterialTheme.typography
-    Box(Modifier.fillMaxSize().background(colors.background), contentAlignment = Alignment.TopCenter) {
-        Column(
-            Modifier.widthIn(max = 580.dp).fillMaxWidth()
-                .verticalScroll(rememberScrollState()).padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
-        ) {
-            Text(stringResource(R.string.profile_downloads), style = type.headlineLarge,
-                fontWeight = FontWeight.ExtraBold, color = colors.onBackground)
-            Text(stringResource(R.string.downloads_subtitle), color = colors.onSurfaceVariant)
-            if (savedMaterials.isEmpty()) {
-                Surface(shape = RoundedCornerShape(24.dp), color = colors.surface,
-                    border = BorderStroke(1.dp, colors.outlineVariant)) {
-                    Column(
-                        Modifier.fillMaxWidth().padding(24.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        Surface(shape = RoundedCornerShape(22.dp), color = Color(0xFFFFE9C8)) {
-                            StudyArt(2, Modifier.size(100.dp).padding(10.dp))
-                        }
-                        Text(stringResource(R.string.downloads_empty_title), style = type.titleLarge,
-                            fontWeight = FontWeight.Bold)
-                        Button(onClick = onBrowse) { Text(stringResource(R.string.categories_title)) }
-                    }
-                }
-            } else {
-                savedMaterials.forEach { item ->
-                    val categoryId = item.substringBefore('|')
-                    val materialId = item.substringAfter('|')
-                    val title = sampleMaterials[materialId]?.let { stringResource(it) } ?: materialId
-                    Surface(shape = RoundedCornerShape(16.dp), color = colors.surface) {
-                        Row(Modifier.fillMaxWidth().padding(14.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Icon(painterResource(R.drawable.ic_profile_document), null, tint = colors.primary)
-                            Column {
-                                Text(title, style = type.titleMedium)
-                                Text(localizedCategoryTitle(categoryId), color = colors.onSurfaceVariant)
-                            }
-                        }
-                    }
-                }
-                Text(stringResource(R.string.downloads_demo_notice), color = colors.onSurfaceVariant,
-                    style = type.bodySmall)
-            }
-        }
-    }
-}
-
 // --------------------------------------------------
 // SETTINGS
 // --------------------------------------------------
@@ -1227,7 +1160,7 @@ fun LegalInfoScreen(@StringRes title: Int, onBack: () -> Unit) {
 // CATEGORY FEATURES: LOCAL DEMO LEARNING CONTENT
 // --------------------------------------------------
 @Composable
-fun CategoryFeatureScreen(category: String, feature: String, completedLessons: MutableList<String>, quizScores: MutableMap<String, Int>, savedMaterials: MutableList<String>, onBack: () -> Unit) {
+fun CategoryFeatureScreen(category: String, feature: String, completedLessons: MutableList<String>, quizScores: MutableMap<String, Int>, onBack: () -> Unit) {
     val categoryTitle = localizedCategoryTitle(category)
     val questions = listOf(
         stringResource(R.string.quiz_improve_question) to listOf(

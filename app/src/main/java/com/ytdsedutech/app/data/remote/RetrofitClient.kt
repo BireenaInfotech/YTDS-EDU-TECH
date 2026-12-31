@@ -37,12 +37,17 @@ object RetrofitClient {
         // Request bodies contain passwords and OTPs, responses contain tokens:
         // log them only in debug builds, and never log the Authorization header.
         if (BuildConfig.DEBUG) {
-            builder.addInterceptor(
-                HttpLoggingInterceptor().apply {
-                    level = HttpLoggingInterceptor.Level.BODY
-                    redactHeader("Authorization")
-                }
-            )
+            fun logger(logLevel: HttpLoggingInterceptor.Level) = HttpLoggingInterceptor().apply {
+                level = logLevel
+                redactHeader("Authorization")
+            }
+            val withBody = logger(HttpLoggingInterceptor.Level.BODY)
+            val headersOnly = logger(HttpLoggingInterceptor.Level.HEADERS)
+            builder.addInterceptor { chain ->
+                // Logging a body loads all of it into memory first: too much for whole files.
+                val isFile = chain.request().url.encodedPath.endsWith("/file")
+                (if (isFile) headersOnly else withBody).intercept(chain)
+            }
         }
 
         _apiService = Retrofit.Builder()
