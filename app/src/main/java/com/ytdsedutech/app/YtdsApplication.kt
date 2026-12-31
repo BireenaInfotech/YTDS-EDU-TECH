@@ -14,5 +14,6 @@ class YtdsApplication : Application() {
     override fun onCreate() {
         super.onCreate()
         RetrofitClient.init(applicationContext)
+        NotificationWorker.update(this)
     }
 }

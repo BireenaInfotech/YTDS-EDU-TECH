@@ -46,10 +46,6 @@
     <string name="downloads_subtitle">आपकी सहेजी हुई अध्ययन सामग्री</string>
     <string name="downloads_empty">अभी कोई सामग्री सहेजी नहीं गई है। नमूना सहेजने के लिए किसी श्रेणी में अध्ययन सामग्री खोलें।</string>
     <string name="notifications_title">सूचनाएँ 🔔</string>
-    <string name="notifications_welcome">YTDS EDU TECH में आपका स्वागत है</string>
-    <string name="notifications_tests">नए टेस्ट यहाँ दिखेंगे</string>
-    <string name="notifications_materials">अध्ययन सामग्री के अपडेट यहाँ दिखेंगे</string>
-    <string name="notifications_caught_up">कोई नई सूचना नहीं है!</string>
     <string name="disable_account_title">खाता निष्क्रिय करें</string>
     <string name="disable_account_question">क्या आप वाकई अपना खाता निष्क्रिय करना चाहते हैं?</string>
     <string name="disable_account_continue">जारी रखें</string>
@@ -74,7 +70,6 @@
     <string name="support_subject">विषय</string>
     <string name="support_message">आपका संदेश</string>
     <string name="support_submit">संदेश जमा करें</string>
-    <string name="support_demo_notice">आपका संदेश इस डेमो सत्र के लिए दर्ज हो गया है। ऑनलाइन सहायता की सुविधा सर्वर जुड़ने पर उपलब्ध होगी।</string>
     <string name="privacy_draft">यह डेमो ऐप की गोपनीयता सूचना का मसौदा है। सार्वजनिक रिलीज़ से पहले इसकी समीक्षा करके संगठन की स्वीकृत नीति प्रकाशित करनी होगी।</string>
     <string name="privacy_storage">आपका नाम, ईमेल, मोबाइल नंबर, ज़िला, राज्य और टेस्ट के परिणाम ऑनलाइन खाता डेटाबेस में सहेजे जाते हैं। पाठ की प्रगति ऐप की मेमोरी में और प्रोफ़ाइल फ़ोटो इसी डिवाइस पर रहती है।</string>
     <string name="privacy_future">अंतिम नीति में स्पष्ट बताया जाना चाहिए कि इस जानकारी का उपयोग क्यों होता है, वह कितने समय तक रखी जाती है और उसे देखने या मिटाने का अनुरोध कैसे करें।</string>
@@ -195,4 +190,16 @@
     <string name="home_search_empty">कोई श्रेणी नहीं मिली</string>
     <string name="home_search_hint">कोई दूसरा विषय या शब्द खोजें।</string>
     <string name="paid_pdf_unavailable">सशुल्क पीडीएफ जल्द उपलब्ध होंगी।</string>
+    <string name="notifications_new">नया</string>
+    <string name="notifications_new_in">%1$s में नया</string>
+    <string name="notifications_reply">सहायता टीम का जवाब: %1$s</string>
+    <string name="notifications_many">%1$d नई सूचनाएँ</string>
+    <string name="notifications_empty">अभी कोई सूचना नहीं है। नए टेस्ट, अध्ययन सामग्री और सहायता टीम के जवाब यहाँ दिखेंगे।</string>
+    <string name="notifications_phone_off">ये सूचनाएँ फ़ोन पर भी पाएँ।</string>
+    <string name="notifications_turn_on">चालू करें</string>
+    <string name="support_sending">भेजा जा रहा है…</string>
+    <string name="support_sent">आपका संदेश भेज दिया गया। जवाब नीचे और सूचनाओं में दिखेगा।</string>
+    <string name="support_my_messages">आपके संदेश</string>
+    <string name="support_waiting">जवाब का इंतज़ार है</string>
+    <string name="support_reply">टीम का जवाब</string>
 </resources>

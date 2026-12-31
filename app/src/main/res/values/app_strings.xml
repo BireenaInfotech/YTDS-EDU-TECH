@@ -46,10 +46,6 @@
     <string name="downloads_subtitle">Your saved study materials</string>
     <string name="downloads_empty">No materials saved yet. Open any category → Study Materials to save a sample item.</string>
     <string name="notifications_title">Notifications 🔔</string>
-    <string name="notifications_welcome">Welcome to YTDS EDU TECH</string>
-    <string name="notifications_tests">New tests will appear here</string>
-    <string name="notifications_materials">Study material updates will appear here</string>
-    <string name="notifications_caught_up">You are all caught up!</string>
     <string name="disable_account_title">Disable Account</string>
     <string name="disable_account_question">Are you sure you want to disable your account?</string>
     <string name="disable_account_continue">CONTINUE</string>
@@ -74,7 +70,6 @@
     <string name="support_subject">Subject</string>
     <string name="support_message">Your message</string>
     <string name="support_submit">SUBMIT MESSAGE</string>
-    <string name="support_demo_notice">Your message is recorded for this demo session. Online support submission will be enabled with backend integration.</string>
     <string name="privacy_draft">This is a draft privacy notice for the demo app and must be reviewed and replaced with the organisation\'s approved policy before public release.</string>
     <string name="privacy_storage">Your name, email, mobile number, district, state and test results are stored in an online account database. Lesson progress is kept in app memory, and your profile photo stays on this device.</string>
     <string name="privacy_future">The final policy should clearly explain why this information is used, how long it is retained, and how users can request access or deletion.</string>
@@ -195,4 +190,16 @@
     <string name="home_search_empty">No matching categories</string>
     <string name="home_search_hint">Try a different subject or keyword.</string>
     <string name="paid_pdf_unavailable">Access to paid PDFs is coming soon.</string>
+    <string name="notifications_new">New</string>
+    <string name="notifications_new_in">New in %1$s</string>
+    <string name="notifications_reply">Support replied: %1$s</string>
+    <string name="notifications_many">%1$d new updates</string>
+    <string name="notifications_empty">No notifications yet. New tests, study files and replies from support will appear here.</string>
+    <string name="notifications_phone_off">Get these updates as phone notifications too.</string>
+    <string name="notifications_turn_on">Turn on</string>
+    <string name="support_sending">SENDING…</string>
+    <string name="support_sent">Your message was sent. The reply will appear below and in Notifications.</string>
+    <string name="support_my_messages">Your messages</string>
+    <string name="support_waiting">Waiting for a reply</string>
+    <string name="support_reply">Reply from the team</string>
 </resources>

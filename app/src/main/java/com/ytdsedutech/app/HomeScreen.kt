@@ -219,7 +219,7 @@ internal fun StudyFilters(labels: List<Int>, selected: Int, choose: (Int) -> Uni
 @Composable
 internal fun HomeScreen(name: String, recent: String, completed: List<String>, lessonCount: Int,
     openFeature: (String, String) -> Unit, onOpenCategory: (String) -> Unit,
-    onNotifications: () -> Unit, onSeeAll: () -> Unit) {
+    unreadNotifications: Int, onNotifications: () -> Unit, onSeeAll: () -> Unit) {
     var search by rememberSaveable { mutableStateOf("") }
     val colors = MaterialTheme.colorScheme
     val type = MaterialTheme.typography
@@ -230,7 +230,11 @@ internal fun HomeScreen(name: String, recent: String, completed: List<String>, l
             Spacer(Modifier.width(10.dp))
             Text(stringResource(R.string.app_name), Modifier.weight(1f), style = type.titleLarge, fontWeight = FontWeight.ExtraBold)
             IconButton(onClick = onNotifications) {
-                Icon(painterResource(R.drawable.ic_profile_bell), stringResource(R.string.profile_notifications))
+                androidx.compose.material3.BadgedBox(badge = {
+                    if (unreadNotifications > 0) androidx.compose.material3.Badge { Text("$unreadNotifications") }
+                }) {
+                    Icon(painterResource(R.drawable.ic_profile_bell), stringResource(R.string.profile_notifications))
+                }
             }
         }
         if (search.isBlank()) {
