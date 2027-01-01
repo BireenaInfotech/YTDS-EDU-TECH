@@ -85,7 +85,7 @@ class MainActivity : AppCompatActivity() {
 
         val appearance = getSharedPreferences("appearance", Context.MODE_PRIVATE)
         setContent {
-            var darkMode by remember { mutableStateOf(appearance.getBoolean("dark_mode", true)) }
+            var darkMode by remember { mutableStateOf(appearance.getBoolean("dark_mode", false)) }
             SideEffect {
                 WindowCompat.getInsetsController(window, window.decorView).apply {
                     isAppearanceLightStatusBars = !darkMode
@@ -236,40 +236,38 @@ fun YTDSApp(darkMode: Boolean, onDarkModeChange: (Boolean) -> Unit) {
 
         "Home", "Categories", "Downloads", "Profile" -> {
 
-            MaterialTheme(colorScheme = studyPreviewColors(MaterialTheme.colorScheme, darkMode)) {
-                MainAppScreen(
-                    selectedTab = page,
-                    recentCategory = selectedCategory,
-                    completed = completedLessons,
-                    openFeature = { id, feature ->
-                        selectedCategory = id
-                        selectedFeature = feature
-                        navigateTo("Detail")
-                        navigateTo("CategoryFeature")
-                    },
-                    onTabChange = { tab ->
-                        if (tab != page) {
-                            backStack = if (tab == "Home") arrayListOf("Home") else arrayListOf("Home", tab)
-                        }
-                    },
-                    onOpenPage = { target ->
-                        if (target == "Welcome") resetTo(target) else navigateTo(target)
-                    },
-                    onOpenProfilePage = { navigateTo(it) },
-                    onProfileName = studentName ?: defaultStudentName,
-                    onProfileEmail = studentEmail,
-                    savedMaterials = savedMaterials,
-                    onOpenCategory = {
-                        selectedCategory = it
-                        if (opensMaterialList(it)) {
-                            selectedFeature = "Study Materials"
-                            navigateTo("CategoryFeature")
-                        } else {
-                            navigateTo("Detail")
-                        }
+            MainAppScreen(
+                selectedTab = page,
+                recentCategory = selectedCategory,
+                completed = completedLessons,
+                openFeature = { id, feature ->
+                    selectedCategory = id
+                    selectedFeature = feature
+                    navigateTo("Detail")
+                    navigateTo("CategoryFeature")
+                },
+                onTabChange = { tab ->
+                    if (tab != page) {
+                        backStack = if (tab == "Home") arrayListOf("Home") else arrayListOf("Home", tab)
                     }
-                )
-            }
+                },
+                onOpenPage = { target ->
+                    if (target == "Welcome") resetTo(target) else navigateTo(target)
+                },
+                onOpenProfilePage = { navigateTo(it) },
+                onProfileName = studentName ?: defaultStudentName,
+                onProfileEmail = studentEmail,
+                savedMaterials = savedMaterials,
+                onOpenCategory = {
+                    selectedCategory = it
+                    if (opensMaterialList(it)) {
+                        selectedFeature = "Study Materials"
+                        navigateTo("CategoryFeature")
+                    } else {
+                        navigateTo("Detail")
+                    }
+                }
+            )
         }
 
         "Settings" -> SettingsScreen(
@@ -617,6 +615,7 @@ fun MainAppScreen(
     onOpenCategory: (String) -> Unit
 ) {
 
+    var subjectsOnly by rememberSaveable { mutableStateOf(false) }
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
 
@@ -636,16 +635,16 @@ fun MainAppScreen(
                 tabs.forEach { (tab, label, icon) ->
                     NavigationBarItem(
                         selected = selectedTab == tab,
-                        onClick = { onTabChange(tab) },
+                        onClick = { subjectsOnly = false; onTabChange(tab) },
                         icon = { Icon(painterResource(icon), contentDescription = null) },
                         label = {
                             Text(stringResource(label), style = MaterialTheme.typography.labelMedium)
                         },
 
                         colors = NavigationBarItemDefaults.colors(
-                            selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                            selectedIconColor = MaterialTheme.colorScheme.primary,
                             selectedTextColor = MaterialTheme.colorScheme.primary,
-                            indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                            indicatorColor = Color.Transparent,
                             unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
                             unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -674,12 +673,14 @@ fun MainAppScreen(
                     onNotifications = {
                         onOpenPage("Notifications")
                     },
+                    onTopics = { subjectsOnly = true; onTabChange("Categories") },
                     onSeeAll = {
+                        subjectsOnly = false
                         onTabChange("Categories")
                     }
                 )
 
-                "Categories" -> CategoriesScreen(onOpenCategory)
+                "Categories" -> CategoriesScreen(onOpenCategory, subjectsOnly)
 
                 "Downloads" -> DownloadsScreen(savedMaterials) { onTabChange("Categories") }
 
@@ -1267,31 +1268,11 @@ fun LegalInfoScreen(@StringRes title: Int, onBack: () -> Unit) {
 @Composable
 fun CategoryFeatureScreen(category: String, feature: String, completedLessons: MutableList<String>, quizScores: MutableMap<String, Int>, savedMaterials: MutableList<String>, onBack: () -> Unit) {
     val categoryTitle = localizedCategoryTitle(category)
-    val questions = listOf(
-        stringResource(R.string.quiz_improve_question) to listOf(
-            stringResource(R.string.quiz_regular_study),
-            stringResource(R.string.quiz_avoid_revision),
-            stringResource(R.string.quiz_skip_tests),
-            stringResource(R.string.quiz_study_once)
-        ),
-        stringResource(R.string.quiz_after_test_question) to listOf(
-            stringResource(R.string.quiz_review_mistakes),
-            stringResource(R.string.quiz_ignore_result),
-            stringResource(R.string.quiz_close_app),
-            stringResource(R.string.quiz_skip_topics)
-        ),
-        stringResource(R.string.quiz_habit_question) to listOf(
-            stringResource(R.string.quiz_daily_revision),
-            stringResource(R.string.quiz_no_planning),
-            stringResource(R.string.quiz_avoid_questions),
-            stringResource(R.string.quiz_last_minute)
-        )
-    )
-    var selectedAnswers by remember(
-        category,
-        feature
-    ) { mutableStateOf(List(questions.size) { -1 }) }
-    var submitted by remember(category, feature) { mutableStateOf(false) }
+    val questions = sampleQuestions()
+    if (feature == "Practice Test") {
+        PracticeSession(categoryTitle, questions, onBack) { quizScores[category] = it }
+        return
+    }
     var openedLesson by remember(category, feature) { mutableStateOf<String?>(null) }
     var lessonCompleted by remember(category, feature) { mutableStateOf(false) }
     AppBackground {
@@ -1346,62 +1327,6 @@ fun CategoryFeatureScreen(category: String, feature: String, completedLessons: M
                     }
                     if (lessonCompleted) Text(stringResource(R.string.lesson_completed), color = MaterialTheme.colorScheme.primary)
                 }
-
-                "Practice Test" -> {
-                    Text(stringResource(R.string.quiz_summary, questions.size), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    questions.forEachIndexed { index, q ->
-                        Card(
-                            Modifier.fillMaxWidth().padding(vertical = 7.dp),
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)
-                        ) {
-                            Column(Modifier.padding(14.dp)) {
-                                Text(
-                                    stringResource(R.string.quiz_question_number, index + 1, q.first),
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    fontWeight = FontWeight.Bold
-                                )
-                                q.second.forEachIndexed { optionIndex, option ->
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        RadioButton(
-                                            selected = selectedAnswers[index] == optionIndex,
-                                            onClick = {
-                                                if (!submitted) selectedAnswers =
-                                                    selectedAnswers.toMutableList()
-                                                        .also { it[index] = optionIndex }
-                                            },
-                                            colors = RadioButtonDefaults.colors(
-                                                selectedColor = MaterialTheme.colorScheme.primary,
-                                                unselectedColor = MaterialTheme.colorScheme.onSurfaceVariant
-                                            )
-                                        )
-                                        Text(option, color = MaterialTheme.colorScheme.onSurface, fontSize = 13.sp)
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    PremiumButton(
-                        title = stringResource(if (submitted) R.string.quiz_retry else R.string.quiz_submit),
-                        onClick = {
-                            if (submitted) {
-                                submitted = false
-                                selectedAnswers = List(questions.size) { -1 }
-                            } else {
-                                quizScores[category] = selectedAnswers.count { it == 0 }
-                                submitted = true
-                            }
-                        },
-                        enabled = submitted || selectedAnswers.all { it >= 0 }
-                    )
-                    if (submitted) Text(
-                        stringResource(R.string.quiz_score, quizScores[category] ?: 0, questions.size),
-                        color = MaterialTheme.colorScheme.primary,
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-
-
 
                 "Previous Questions" -> {
                     listOf(
