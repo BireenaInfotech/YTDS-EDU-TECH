@@ -32,7 +32,6 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
@@ -108,15 +107,14 @@ internal fun WelcomeBanner(title: String) {
 
 @Composable
 private fun CategoryIcon(entry: LearningCategory, compact: Boolean = false) {
-    val surface = MaterialTheme.colorScheme.surface
-    val dark = surface.luminance() < .4f
-    val ink = if (dark) lerp(entry.color, Color.White, .59f) else entry.color
+    val colors = MaterialTheme.colorScheme
+    val badge = lerp(colors.surface, colors.primaryContainer, .72f)
     Box(
         Modifier.size(if (compact) 32.dp else 40.dp)
-            .background(lerp(surface, ink, if (dark) .16f else .09f), RoundedCornerShape(11.dp)),
+            .background(badge, RoundedCornerShape(11.dp)),
         contentAlignment = Alignment.Center
     ) {
-        Icon(painterResource(entry.icon), null, Modifier.size(if (compact) 18.dp else 22.dp), tint = ink)
+        Icon(painterResource(entry.icon), null, Modifier.size(if (compact) 18.dp else 22.dp), tint = colors.primary)
     }
 }
 
