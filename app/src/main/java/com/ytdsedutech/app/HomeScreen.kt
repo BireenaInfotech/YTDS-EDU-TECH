@@ -30,6 +30,9 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
@@ -76,31 +79,6 @@ private fun StudySearch(search: String, change: (String) -> Unit) {
 private val subjects = listOf("Science", "Mathematics", "General Knowledge", "Reasoning", "English", "Hindi", "Computer Knowledge")
 private val resources = listOf("Free PDFs", "Paid PDFs", "Study Notes", "Previous Year Papers")
 
-private val bannerColors = listOf(0xFFFFEEC1, 0xFFDDEAFF, 0xFFFFDEDB, 0xFFD1F7F6,
-    0xFFFFE1C7, 0xFFCDE8FF, 0xFFD1F6E9, 0xFFE7DAFF,
-    0xFFFFF1C7, 0xFFFFDBE6, 0xFFE6DDFF, 0xFFDCE6FF,
-    0xFFE3E9FF, 0xFFFFDEDB, 0xFFDDEAFF, 0xFFFFE3CF)
-
-private fun tileBackground(index: Int) = Color(bannerColors[index])
-
-private fun tile(id: String) = when (id) {
-    "Daily Quiz" -> 0
-    "Mock Test", "Test Pass" -> 1
-    "Paid PDFs", "Free PDFs" -> 2
-    "Science" -> 5
-    "Mathematics" -> 4
-    "General Knowledge" -> 6
-    "Reasoning" -> 7
-    "English", "Book Test" -> 8
-    "Hindi", "Study Notes" -> 9
-    "NCERT Test" -> 10
-    "Computer Knowledge" -> 11
-    "Current Affairs", "Previous Year Papers" -> 12
-    "Exam Test" -> 13
-    "Job Preparation" -> 15
-    else -> 3
-}
-
 internal val LocalStudySheet = staticCompositionLocalOf<Lazy<ImageBitmap>> {
     error("Missing study illustrations")
 }
@@ -118,14 +96,37 @@ internal fun StudyArt(index: Int, modifier: Modifier) {
 }
 
 @Composable
-internal fun StudyBanner(id: String, title: String) {
-    val index = if (id == "Science") 3 else tile(id)
+internal fun WelcomeBanner(title: String) {
     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp))
-        .background(Brush.linearGradient(listOf(Color(0xFFE8EFFF), Color(bannerColors[index]))))
+        .background(Brush.linearGradient(listOf(Color(0xFFE8EFFF), Color(0xFFFFF1C7))))
         .padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(title, Modifier.weight(1f), color = Color(0xFF101832),
             style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold)
-        StudyArt(index, Modifier.size(104.dp))
+        StudyArt(8, Modifier.size(104.dp))
+    }
+}
+
+@Composable
+private fun CategoryIcon(entry: LearningCategory, compact: Boolean = false) {
+    val surface = MaterialTheme.colorScheme.surface
+    val dark = surface.luminance() < .4f
+    val ink = if (dark) lerp(entry.color, Color.White, .59f) else entry.color
+    Box(
+        Modifier.size(if (compact) 32.dp else 40.dp)
+            .background(lerp(surface, ink, if (dark) .16f else .09f), RoundedCornerShape(11.dp)),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(painterResource(entry.icon), null, Modifier.size(if (compact) 18.dp else 22.dp), tint = ink)
+    }
+}
+
+@Composable
+internal fun StudyBanner(id: String, title: String) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+        learningCategories.find { it.id == id }?.let { CategoryIcon(it) }
+        Text(title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onBackground)
     }
 }
 
@@ -136,23 +137,19 @@ private fun CategoryTiles(entries: List<LearningCategory>, open: (String) -> Uni
     entries.chunked(columns).forEach { group ->
         Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             group.forEach { entry ->
-                val index = tile(entry.id)
+                val colors = MaterialTheme.colorScheme
                 Surface(onClick = { open(entry.id) }, modifier = Modifier.weight(1f).fillMaxHeight(),
-                    shape = RoundedCornerShape(16.dp),
-                    color = tileBackground(index)) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        StudyArt(index, Modifier.fillMaxWidth(0.58f)
-                            .clip(RoundedCornerShape(16.dp)).background(tileBackground(index)).padding(6.dp))
-                        Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                    shape = RoundedCornerShape(15.dp), color = colors.surface,
+                    border = BorderStroke(1.dp, colors.outlineVariant.copy(alpha = .58f))) {
+                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically) {
-                            Text(stringResource(entry.title), Modifier.weight(1f),
-                                color = Color(0xFF14172A),
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold)
+                            CategoryIcon(entry)
                             Icon(painterResource(R.drawable.ic_profile_next), null,
-                                Modifier.size(24.dp).background(Color.White.copy(alpha = .65f), RoundedCornerShape(50)).padding(4.dp),
-                                tint = Color(0xFF14172A))
+                                Modifier.size(16.dp), tint = colors.outline)
                         }
+                        Text(stringResource(entry.title), style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold)
                     }
                 }
             }
@@ -247,11 +244,12 @@ internal fun HomeScreen(name: String, recent: String, completed: List<String>, l
         }
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             for (id in listOf("Free PDFs", "Paid PDFs", "Science", "Mathematics", "Study Notes")) {
+                val entry = learningCategories.first { it.id == id }
                 Surface(onClick = { onOpenCategory(id) }, shape = RoundedCornerShape(14.dp)) {
                     Row(Modifier.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        StudyArt(tile(id), Modifier.size(34.dp).background(tileBackground(tile(id)), CircleShape))
+                        CategoryIcon(entry, compact = true)
                         Spacer(Modifier.width(6.dp))
-                        Text(stringResource(learningCategories.first { it.id == id }.title), style = type.labelLarge)
+                        Text(stringResource(entry.title), style = type.labelLarge)
                     }
                 }
             }
@@ -264,7 +262,7 @@ internal fun HomeScreen(name: String, recent: String, completed: List<String>, l
             style = type.titleLarge, fontWeight = FontWeight.Bold)
         Card(onClick = { openFeature(subject.id, "Start Learning") }, shape = RoundedCornerShape(18.dp)) {
             Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                StudyArt(tile(subject.id), Modifier.size(66.dp).clip(RoundedCornerShape(14.dp)).background(tileBackground(tile(subject.id))))
+                CategoryIcon(subject)
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(stringResource(subject.title), fontWeight = FontWeight.Bold)
                     Text(stringResource(R.string.progress_lessons, count, lessonCount), style = type.bodySmall)

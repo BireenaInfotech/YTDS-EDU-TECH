@@ -98,7 +98,7 @@ internal fun WelcomeScreen(onLogin: () -> Unit, onRegister: () -> Unit) {
             Text(stringResource(R.string.app_name), color = MaterialTheme.colorScheme.onBackground,
                 style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
         }
-        StudyBanner("English", stringResource(R.string.welcome_headline))
+        WelcomeBanner(stringResource(R.string.welcome_headline))
         Text(stringResource(R.string.learning_tagline), color = MaterialTheme.colorScheme.onSurfaceVariant,
             style = MaterialTheme.typography.bodyLarge)
         PremiumButton(stringResource(R.string.auth_login), onLogin)

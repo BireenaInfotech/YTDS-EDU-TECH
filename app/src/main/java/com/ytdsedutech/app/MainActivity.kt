@@ -56,13 +56,13 @@ import androidx.compose.ui.unit.sp
 // --------------------------------------------------
 
 
-private val RoyalBlue = Color(0xFF287BFF)
-private val Purple = Color(0xFF8A3FFC)
+private val RoyalBlue = Color(0xFF2458D4)
+private val Purple = Color(0xFF7040BF)
 
-private val Cyan = Color(0xFF27D9FF)
-private val Teal = Color(0xFF287BFF)
-private val Orange = Color(0xFF8A3FFC)
-private val Pink = Color(0xFF8A3FFC)
+private val Cyan = Color(0xFF036D98)
+private val Teal = Color(0xFF007864)
+private val Orange = Color(0xFFA24B09)
+private val Pink = Color(0xFFAE3769)
 
 private val White = Color.White
 
@@ -470,7 +470,7 @@ fun ForgotPasswordScreen(onBack: () -> Unit) {
                 if (sent) {
                     Text(
                         stringResource(R.string.reset_otp_requested),
-                        color = Teal,
+                        color = Color(0xFF287BFF),
                         fontSize = 12.sp
                     )
                 }
@@ -493,7 +493,7 @@ fun ForgotPasswordScreen(onBack: () -> Unit) {
 data class LearningCategory(
     val id: String,
     @param:StringRes val title: Int,
-    val icon: String,
+    @param:androidx.annotation.DrawableRes val icon: Int,
     val color: Color,
     @param:StringRes val description: Int
 )
@@ -501,97 +501,97 @@ data class LearningCategory(
 val learningCategories = listOf(
 
     LearningCategory(
-        "Test Pass", R.string.category_test_pass, "🎫", RoyalBlue,
+        "Test Pass", R.string.category_test_pass, R.drawable.ic_subject_pass, RoyalBlue,
         R.string.category_test_pass_description
     ),
 
     LearningCategory(
-        "Exam Test", R.string.category_exam_test, "📝", Purple,
+        "Exam Test", R.string.category_exam_test, R.drawable.series_check, Purple,
         R.string.category_exam_test_description
     ),
 
     LearningCategory(
-        "Book Test", R.string.category_book_test, "📚", Teal,
+        "Book Test", R.string.category_book_test, R.drawable.ic_subject_books, Teal,
         R.string.category_book_test_description
     ),
 
     LearningCategory(
-        "Current Affairs", R.string.category_current_affairs, "🌍", Orange,
+        "Current Affairs", R.string.category_current_affairs, R.drawable.ic_subject_news, Orange,
         R.string.category_current_affairs_description
     ),
 
     LearningCategory(
-        "NCERT Test", R.string.category_ncert_test, "📖", Cyan,
+        "NCERT Test", R.string.category_ncert_test, R.drawable.series_book, Cyan,
         R.string.category_ncert_test_description
     ),
 
     LearningCategory(
-        "Previous Year Papers", R.string.category_previous_papers, "📄", Pink,
+        "Previous Year Papers", R.string.category_previous_papers, R.drawable.ic_subject_papers, Pink,
         R.string.category_previous_papers_description
     ),
 
     LearningCategory(
-        "Paid PDFs", R.string.category_paid_pdfs, "💎", Purple,
+        "Paid PDFs", R.string.category_paid_pdfs, R.drawable.ic_subject_locked, Purple,
         R.string.category_paid_pdfs_description
     ),
 
     LearningCategory(
-        "Free PDFs", R.string.category_free_pdfs, "📥", Teal,
+        "Free PDFs", R.string.category_free_pdfs, R.drawable.ic_profile_download, Teal,
         R.string.category_free_pdfs_description
     ),
 
     LearningCategory(
-        "General Knowledge", R.string.category_general_knowledge, "🧠", Orange,
+        "General Knowledge", R.string.category_general_knowledge, R.drawable.ic_subject_globe, Orange,
         R.string.category_general_knowledge_description
     ),
 
     LearningCategory(
-        "Mathematics", R.string.category_mathematics, "➗", RoyalBlue,
+        "Mathematics", R.string.category_mathematics, R.drawable.ic_subject_math, RoyalBlue,
         R.string.category_mathematics_description
     ),
 
     LearningCategory(
-        "Science", R.string.category_science, "🔬", Cyan,
+        "Science", R.string.category_science, R.drawable.ic_subject_science, Cyan,
         R.string.category_science_description
     ),
 
     LearningCategory(
-        "Reasoning", R.string.category_reasoning, "🧩", Purple,
+        "Reasoning", R.string.category_reasoning, R.drawable.ic_subject_logic, Purple,
         R.string.category_reasoning_description
     ),
 
     LearningCategory(
-        "English", R.string.category_english, "🔤", Pink,
+        "English", R.string.category_english, R.drawable.ic_subject_english, Pink,
         R.string.category_english_description
     ),
 
     LearningCategory(
-        "Hindi", R.string.category_hindi, "अ", Orange,
+        "Hindi", R.string.category_hindi, R.drawable.ic_subject_hindi, Orange,
         R.string.category_hindi_description
     ),
 
     LearningCategory(
-        "Computer Knowledge", R.string.category_computer_knowledge, "💻", Teal,
+        "Computer Knowledge", R.string.category_computer_knowledge, R.drawable.ic_subject_computer, Teal,
         R.string.category_computer_knowledge_description
     ),
 
     LearningCategory(
-        "Mock Test", R.string.category_mock_test, "🏆", RoyalBlue,
+        "Mock Test", R.string.category_mock_test, R.drawable.ic_subject_timer, RoyalBlue,
         R.string.category_mock_test_description
     ),
 
     LearningCategory(
-        "Daily Quiz", R.string.category_daily_quiz, "⚡", Orange,
+        "Daily Quiz", R.string.category_daily_quiz, R.drawable.series_bulb, Orange,
         R.string.category_daily_quiz_description
     ),
 
     LearningCategory(
-        "Job Preparation", R.string.category_job_preparation, "💼", Teal,
+        "Job Preparation", R.string.category_job_preparation, R.drawable.ic_subject_case, Teal,
         R.string.category_job_preparation_description
     ),
 
     LearningCategory(
-        "Study Notes", R.string.category_study_notes, "📒", Pink,
+        "Study Notes", R.string.category_study_notes, R.drawable.ic_subject_notes, Pink,
         R.string.category_study_notes_description
     )
 )
