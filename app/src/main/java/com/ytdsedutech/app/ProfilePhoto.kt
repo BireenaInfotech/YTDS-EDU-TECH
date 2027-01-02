@@ -38,6 +38,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -47,12 +48,34 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
+import java.security.MessageDigest
 import kotlin.math.roundToInt
 
+/** One file per student, so a shared phone never shows another student's photo. */
+internal fun profilePhotoFileName(email: String): String {
+    val digest = MessageDigest.getInstance("SHA-256").digest(email.trim().lowercase().toByteArray())
+    return "profile-photo-" + digest.take(16).joinToString("") { "%02x".format(it) } + ".jpg"
+}
+
+/** The student's photo, kept on this phone. Tapping it lets them choose or remove one; that is saved at once. */
 @Composable
-internal fun ProfilePhoto() {
+internal fun ProfilePhoto(
+    email: String,
+    size: Dp = 64.dp,
+    background: Color = Color.White.copy(alpha = 0.17f)
+) {
+    // The email is not known for a moment after the app starts.
+    if (email.isBlank()) {
+        Box(Modifier.size(size).clip(CircleShape).background(background))
+    } else {
+        key(email) { StudentPhoto(email, size, background) }
+    }
+}
+
+@Composable
+private fun StudentPhoto(email: String, size: Dp, background: Color) {
     val context = LocalContext.current.applicationContext
-    val file = remember(context) { AtomicFile(File(context.noBackupFilesDir, "profile-photo.jpg")) }
+    val file = remember(context) { AtomicFile(File(context.noBackupFilesDir, profilePhotoFileName(email))) }
     val scope = rememberCoroutineScope()
     var photo by remember { mutableStateOf<Bitmap?>(null) }
     var pickedPhoto by remember { mutableStateOf<Bitmap?>(null) }
@@ -85,8 +108,8 @@ internal fun ProfilePhoto() {
     val label = stringResource(R.string.profile_photo_options)
     Box {
         Box(
-            Modifier.size(64.dp).clip(CircleShape)
-                .background(Color.White.copy(alpha = 0.17f))
+            Modifier.size(size).clip(CircleShape)
+                .background(background)
                 .clickable(
                     enabled = !loading && selectedUri == null && !saving,
                     role = Role.Button,
@@ -102,12 +125,12 @@ internal fun ProfilePhoto() {
                 Image(remember(currentPhoto) { currentPhoto.asImageBitmap() }, null,
                     Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
             } else {
-                Icon(painterResource(R.drawable.ic_profile_person), null, Modifier.size(34.dp), Color.White)
+                Icon(painterResource(R.drawable.ic_profile_person), null, Modifier.size(size * 0.53f), Color.White)
             }
         }
         Icon(
             painterResource(R.drawable.ic_profile_edit), null,
-            Modifier.align(Alignment.BottomEnd).size(21.dp)
+            Modifier.align(Alignment.BottomEnd).size(size * 0.33f)
                 .background(Color(0xFF244DD6), CircleShape).padding(4.dp),
             Color.White
         )

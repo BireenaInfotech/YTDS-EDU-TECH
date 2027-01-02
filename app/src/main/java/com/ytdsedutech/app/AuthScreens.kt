@@ -21,7 +21,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.ytdsedutech.app.ui.viewmodel.AuthViewModel
+import kotlinx.coroutines.delay
 
 @Composable
 internal fun SplashScreen() {
@@ -109,21 +111,61 @@ internal fun WelcomeScreen(onLogin: () -> Unit, onRegister: () -> Unit) {
     }
 }
 
+private fun isEmail(value: String) = android.util.Patterns.EMAIL_ADDRESS.matcher(value.trim()).matches()
+
 @Composable
-internal fun LoginScreen(onLogin: () -> Unit, onRegister: () -> Unit, onForgot: () -> Unit, onBack: () -> Unit) {
-    var identifier by rememberSaveable { mutableStateOf("") }
-    var password by remember { mutableStateOf("") }
+private fun AuthError(message: String?) {
+    if (!message.isNullOrBlank()) Text(message, Modifier.padding(top = 8.dp),
+        color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+}
+
+/** The code step shared by login and registration: the OTP always goes to the email address. */
+@Composable
+private fun ColumnScope.OtpStep(email: String, loading: Boolean, onVerify: (String) -> Unit,
+    onResend: () -> Unit, onChangeEmail: () -> Unit) {
+    var otp by rememberSaveable { mutableStateOf("") }
+    var wait by rememberSaveable { mutableIntStateOf(60) }
+    LaunchedEffect(wait) {
+        if (wait > 0) {
+            delay(1000)
+            wait--
+        }
+    }
+    Text(stringResource(R.string.auth_otp_sent, email.trim()), color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Spacer(Modifier.height(12.dp))
+    PremiumField(otp, { otp = it.filter(Char::isDigit).take(10) }, stringResource(R.string.auth_otp_hint),
+        keyboardType = KeyboardType.Number)
+    Spacer(Modifier.height(12.dp))
+    PremiumButton(stringResource(R.string.register_verify_otp), { onVerify(otp) }, otp.length >= 6 && !loading)
+    TextButton(onClick = { wait = 60; onResend() }, enabled = wait == 0 && !loading, modifier = Modifier.fillMaxWidth()) {
+        Text(if (wait > 0) stringResource(R.string.auth_resend_wait, wait) else stringResource(R.string.auth_resend))
+    }
+    TextButton(onClick = onChangeEmail, enabled = !loading, modifier = Modifier.fillMaxWidth()) {
+        Text(stringResource(R.string.auth_change_email))
+    }
+}
+
+/** Email OTP login. [onLogin] runs only after the backend accepted the code. */
+@Composable
+internal fun LoginScreen(auth: AuthViewModel, onLogin: () -> Unit, onRegister: () -> Unit, onBack: () -> Unit) {
+    val loading by auth.loginLoading.collectAsStateWithLifecycle()
+    val error by auth.loginError.collectAsStateWithLifecycle()
+    val otpSent by auth.loginOtpSent.collectAsStateWithLifecycle()
+    val success by auth.loginSuccess.collectAsStateWithLifecycle()
+    var email by rememberSaveable { mutableStateOf("") }
+    LaunchedEffect(success) { if (success) onLogin() }
+
     AuthLayout(onBack) {
         AuthHeading(R.string.login_welcome, R.string.login_subtitle, 8)
         PremiumAuthCard {
-            PremiumField(identifier, { identifier = it }, stringResource(R.string.login_identifier))
-            Spacer(Modifier.height(8.dp))
-            PremiumField(password, { password = it }, stringResource(R.string.auth_password), password = true)
-            TextButton(onClick = onForgot, modifier = Modifier.align(Alignment.End)) {
-                Text(stringResource(R.string.auth_forgot_password))
+            if (otpSent) {
+                OtpStep(email, loading, { auth.verifyLoginOTP(email, it) }, { auth.sendLoginOTP(email) }, auth::resetForms)
+            } else {
+                PremiumField(email, { email = it }, stringResource(R.string.field_email), keyboardType = KeyboardType.Email)
+                Spacer(Modifier.height(12.dp))
+                PremiumButton(stringResource(R.string.register_send_otp), { auth.sendLoginOTP(email) }, isEmail(email) && !loading)
             }
-            PremiumButton(stringResource(R.string.auth_login), onLogin,
-                enabled = identifier.isNotBlank() && password.isNotBlank())
+            AuthError(error)
             TextButton(onClick = onRegister, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.login_register_prompt))
             }
@@ -131,165 +173,60 @@ internal fun LoginScreen(onLogin: () -> Unit, onRegister: () -> Unit, onForgot: 
     }
 }
 
+/** Registration: details first, then the email OTP that creates the account. */
 @Composable
-fun RegisterScreen(
-    onRegister: () -> Unit,
-    onLogin: () -> Unit,
-    onBack: () -> Unit
-) {
-    var name by remember { mutableStateOf("") }
-    var mobile by remember { mutableStateOf("") }
-    var email by remember { mutableStateOf("") }
-    var district by remember { mutableStateOf("") }
-    var state by remember { mutableStateOf("") }
+internal fun RegisterScreen(auth: AuthViewModel, onRegister: () -> Unit, onLogin: () -> Unit, onBack: () -> Unit) {
+    val sending by auth.registrationLoading.collectAsStateWithLifecycle()
+    val resending by auth.resendLoading.collectAsStateWithLifecycle()
+    val error by auth.registrationError.collectAsStateWithLifecycle()
+    val otpSent by auth.otpSent.collectAsStateWithLifecycle()
+    val success by auth.registrationSuccess.collectAsStateWithLifecycle()
+    var name by rememberSaveable { mutableStateOf("") }
+    var mobile by rememberSaveable { mutableStateOf("") }
+    var email by rememberSaveable { mutableStateOf("") }
+    var district by rememberSaveable { mutableStateOf("") }
+    var state by rememberSaveable { mutableStateOf("") }
+    // Passwords are not written to saved state.
     var password by remember { mutableStateOf("") }
     var confirm by remember { mutableStateOf("") }
-    var otp by remember { mutableStateOf("") }
+    LaunchedEffect(success) { if (success) onRegister() }
 
-    var otpSent by remember { mutableStateOf(false) }
-    var otpVerified by remember { mutableStateOf(false) }
-    var message by remember { mutableStateOf<Int?>(null) }
-
-    AuthLayout(onBack = onBack) {
+    AuthLayout(onBack) {
         AuthHeading(R.string.welcome_create_account, R.string.register_subtitle, 14)
         PremiumAuthCard {
-            Text(stringResource(R.string.profile_personal_details),
+            Text(stringResource(if (otpSent) R.string.register_email_verification else R.string.profile_personal_details),
                 style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(12.dp))
-            PremiumField(name, { name = it }, stringResource(R.string.field_full_name))
-
-            Spacer(Modifier.height(11.dp))
-
-            PremiumField(mobile, {
-                val updated = it.filter(Char::isDigit).take(10)
-                if (mobile != updated) {
-                    otpSent = false
-                    otpVerified = false
-                    otp = ""
-                    message = null
-                }
-                mobile = updated
-            }, stringResource(R.string.field_mobile), keyboardType = KeyboardType.Phone)
-
-            Spacer(Modifier.height(11.dp))
-
-            PremiumField(email, { email = it }, stringResource(R.string.field_email), keyboardType = KeyboardType.Email)
-
-            Spacer(Modifier.height(11.dp))
-
-            PremiumField(district, { district = it }, stringResource(R.string.field_district))
-
-            Spacer(Modifier.height(11.dp))
-
-            PremiumField(state, { state = it }, stringResource(R.string.field_state))
-
-            Spacer(Modifier.height(11.dp))
-
-            PremiumField(password, { password = it }, stringResource(R.string.auth_password), true)
-
-            Spacer(Modifier.height(11.dp))
-
-            val passwordMismatch = confirm.isNotEmpty() && password != confirm
-            PremiumField(confirm, { confirm = it }, stringResource(R.string.register_confirm_password),
-                password = true, isError = passwordMismatch)
-            if (passwordMismatch) {
-                Text(stringResource(R.string.register_password_mismatch),
+            if (otpSent) {
+                OtpStep(email, sending || resending, { auth.verifyOTP(email, it) }, { auth.resendOTP(email) }, auth::resetForms)
+            } else Column(verticalArrangement = Arrangement.spacedBy(11.dp)) {
+                PremiumField(name, { name = it }, stringResource(R.string.field_full_name))
+                PremiumField(mobile, { mobile = it.filter(Char::isDigit).take(10) },
+                    stringResource(R.string.field_mobile), keyboardType = KeyboardType.Phone)
+                PremiumField(email, { email = it }, stringResource(R.string.field_email), keyboardType = KeyboardType.Email)
+                PremiumField(district, { district = it }, stringResource(R.string.field_district))
+                PremiumField(state, { state = it }, stringResource(R.string.field_state))
+                val passwordOk = password.length >= 8 && password.toByteArray().size <= 72 // server limits
+                PremiumField(password, { password = it }, stringResource(R.string.auth_password),
+                    password = true, isError = password.isNotEmpty() && !passwordOk)
+                Text(stringResource(R.string.auth_password_rule), style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                val mismatch = confirm.isNotEmpty() && password != confirm
+                PremiumField(confirm, { confirm = it }, stringResource(R.string.register_confirm_password),
+                    password = true, isError = mismatch)
+                if (mismatch) Text(stringResource(R.string.register_password_mismatch),
                     color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-            }
-
-            Spacer(Modifier.height(18.dp))
-
-            Text(
-                stringResource(R.string.register_mobile_verification),
-                color = MaterialTheme.colorScheme.onSurface,
-                fontWeight = FontWeight.Bold,
-                fontSize = 17.sp
-            )
-
-            Spacer(Modifier.height(8.dp))
-
-            if (!otpSent) {
-
                 PremiumButton(
                     stringResource(R.string.register_send_otp),
-                    {
-                        otpSent = true
-                        message = R.string.register_demo_otp
-                    },
-                    mobile.length == 10
-                )
-
-            } else {
-
-                PremiumField(
-                    otp,
-                    { otp = it.filter { c -> c.isDigit() }.take(6) },
-                    stringResource(R.string.register_otp_hint), keyboardType = KeyboardType.Number
-                )
-
-                Spacer(Modifier.height(10.dp))
-
-                PremiumButton(
-                    stringResource(
-                        if (otpVerified) R.string.register_otp_verified else R.string.register_verify_otp
-                    ),
-                    {
-                        if (otp.length == 6) {
-                            otpVerified = true
-                            message = R.string.register_mobile_verified
-                        } else {
-                            message = R.string.register_invalid_otp
-                        }
-                    },
-                    !otpVerified
+                    { auth.register(name, mobile, email, district, state, password, confirm) },
+                    name.isNotBlank() && mobile.length == 10 && isEmail(email) && district.isNotBlank() &&
+                        state.isNotBlank() && passwordOk && password == confirm && !sending
                 )
             }
-
-            message?.let { messageId ->
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    stringResource(messageId),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontSize = 12.sp
-                )
-            }
-
-            Spacer(Modifier.height(18.dp))
-
-            PremiumButton(
-                stringResource(R.string.auth_create_account),
-                {
-                    message = null
-
-                    if (!android.util.Patterns.EMAIL_ADDRESS
-                            .matcher(email).matches()
-                    ) {
-                        message = R.string.register_invalid_email
-                    } else if (password.length < 6) {
-                        message = R.string.register_short_password
-                    } else if (!otpVerified) {
-                        message = R.string.register_verify_mobile
-                    } else {
-                        onRegister()
-                    }
-                },
-                name.isNotBlank() &&
-                        mobile.length == 10 &&
-                        email.isNotBlank() &&
-                        district.isNotBlank() &&
-                        state.isNotBlank() &&
-                        password.isNotBlank() &&
-                        password == confirm &&
-                        otpVerified
-            )
-
-            TextButton(
-                onClick = onLogin,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text(stringResource(R.string.register_login_prompt), color = MaterialTheme.colorScheme.primary)
+            AuthError(error)
+            TextButton(onClick = onLogin, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.register_login_prompt))
             }
         }
-
     }
 }

@@ -278,7 +278,7 @@ internal fun StudyFilters(labels: List<Int>, selected: Int, choose: (Int) -> Uni
 @Composable
 internal fun HomeScreen(name: String, recent: String, completed: List<String>, lessonCount: Int,
     openFeature: (String, String) -> Unit, onOpenCategory: (String) -> Unit,
-    onNotifications: () -> Unit, onSeeAll: () -> Unit) {
+    unreadNotifications: Int, onNotifications: () -> Unit, onSeeAll: () -> Unit) {
     var search by rememberSaveable { mutableStateOf("") }
     val colors = MaterialTheme.colorScheme
     val type = MaterialTheme.typography
@@ -292,7 +292,11 @@ internal fun HomeScreen(name: String, recent: String, completed: List<String>, l
                     stringResource(if (searching) R.string.home_search_clear else R.string.home_search))
             }
             IconButton(onClick = onNotifications) {
-                Icon(painterResource(R.drawable.ic_profile_bell), stringResource(R.string.profile_notifications))
+                androidx.compose.material3.BadgedBox(badge = {
+                    if (unreadNotifications > 0) androidx.compose.material3.Badge { Text("$unreadNotifications") }
+                }) {
+                    Icon(painterResource(R.drawable.ic_profile_bell), stringResource(R.string.profile_notifications))
+                }
             }
         }
         if (searching) {
@@ -386,7 +390,7 @@ private fun ExamCarousel(start: (String) -> Unit) {
                         style = MaterialTheme.typography.labelMedium, letterSpacing = 1.sp)
                     Text(stringResource(learningCategories.first { it.id == id }.title),
                         Modifier.fillMaxWidth(.72f), fontSize = 25.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
-                    Text(stringResource(R.string.quiz_summary, sampleQuestions().size), color = Color.White, fontSize = 13.sp)
+                    Text(stringResource(learningCategories.first { it.id == id }.description), color = Color.White, fontSize = 13.sp)
                     Spacer(Modifier.height(2.dp))
                     Button({ start(id) }, Modifier.fillMaxWidth().heightIn(min = 46.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFFAD19), contentColor = Color(0xFF132450)),

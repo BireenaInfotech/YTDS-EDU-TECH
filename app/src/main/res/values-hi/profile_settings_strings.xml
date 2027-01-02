@@ -27,8 +27,9 @@
     <string name="profile_help_policies">सहायता और नीतियाँ</string>
     <string name="profile_back">वापस</string>
     <string name="profile_save">बदलाव सहेजें</string>
-    <string name="profile_device">इस डिवाइस पर सहेजा गया</string>
+    <string name="profile_device">आपके खाते में सहेजा गया</string>
     <string name="profile_photo_options">प्रोफ़ाइल फ़ोटो के विकल्प</string>
+    <string name="profile_photo_hint">फ़ोटो जोड़ने या बदलने के लिए टैप करें</string>
     <string name="profile_photo_choose">फ़ोटो चुनें</string>
     <string name="profile_photo_remove">फ़ोटो हटाएँ</string>
     <string name="profile_photo_crop">प्रोफ़ाइल फ़ोटो काटें</string>

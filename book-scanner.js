@@ -10,7 +10,7 @@
  *   });
  *   // Any element with  data-scan-book  also opens the scanner (e.g. your "Book Test" card).
  *   // Or call BookScanner.open() yourself.
- *
+ * backend not running 
  * Backend contract (optional): { isbn, title, author?, cover?, chapters?: [...] }
  * Without apiBaseUrl it looks the book up on Open Library for the preview card.
  */

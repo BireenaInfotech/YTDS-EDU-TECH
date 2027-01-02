@@ -91,7 +91,7 @@ fun ProfileScreen(
                 .padding(18.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            ProfilePhoto()
+            ProfilePhoto(studentEmail)
             Spacer(Modifier.width(16.dp))
             Column(Modifier.weight(1f)) {
                 Text(studentName, color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
@@ -176,10 +176,11 @@ private fun InfoLine(@StringRes label: Int, value: String) {
 }
 
 @Composable
-private fun ProfileButton(@StringRes title: Int, onClick: () -> Unit) {
+private fun ProfileButton(@StringRes title: Int, enabled: Boolean = true, onClick: () -> Unit) {
     Spacer(Modifier.height(18.dp))
     Button(
         onClick = onClick,
+        enabled = enabled,
         modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp),
         shape = RoundedCornerShape(16.dp)
     ) {
@@ -206,7 +207,7 @@ fun PersonalDetailsScreen(
                 InfoLine(R.string.field_state, state)
             }
         }
-        ProfileButton(R.string.profile_edit, onEdit)
+        ProfileButton(R.string.profile_edit, onClick = onEdit)
         Text(stringResource(R.string.profile_device), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp,
             modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 12.dp))
     }
@@ -215,26 +216,26 @@ fun PersonalDetailsScreen(
 @Composable
 fun EditProfileScreen(
     initialName: String,
-    initialEmail: String,
+    email: String,
     initialMobile: String,
     initialDistrict: String,
     initialState: String,
     onBack: () -> Unit,
-    onSave: (String, String, String, String, String) -> Unit
+    saving: Boolean,
+    serverError: String?,
+    onSave: (String, String, String, String) -> Unit
 ) {
     var name by rememberSaveable { mutableStateOf(initialName) }
-    var email by rememberSaveable { mutableStateOf(initialEmail) }
     var mobile by rememberSaveable { mutableStateOf(initialMobile) }
     var district by rememberSaveable { mutableStateOf(initialDistrict) }
     var stateValue by rememberSaveable { mutableStateOf(initialState) }
     var submitted by rememberSaveable { mutableStateOf(false) }
     var showDiscardDialog by rememberSaveable { mutableStateOf(false) }
 
-    val hasChanges = name != initialName || email != initialEmail || mobile != initialMobile ||
+    val hasChanges = name != initialName || mobile != initialMobile ||
         district != initialDistrict || stateValue != initialState
     val invalidName = name.isBlank()
-    val invalidEmail = !android.util.Patterns.EMAIL_ADDRESS.matcher(email.trim()).matches()
-    val invalidMobile = mobile.isNotBlank() && (mobile.trim().length != 10 || !mobile.trim().all(Char::isDigit))
+    val invalidMobile = mobile.trim().length != 10 || !mobile.trim().all(Char::isDigit)
 
     val requestBack = {
         if (hasChanges) showDiscardDialog = true else onBack()
@@ -261,15 +262,22 @@ fun EditProfileScreen(
     }
 
     ProfilePage(R.string.profile_edit, requestBack) {
+        Column(
+            Modifier.fillMaxWidth().padding(bottom = 16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            ProfilePhoto(email, size = 96.dp, background = ProfileBlue)
+            Text(stringResource(R.string.profile_photo_hint), color = MaterialTheme.colorScheme.onSurfaceVariant,
+                fontSize = 13.sp)
+        }
         ProfilePanel {
             Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 ProfileInput(R.string.field_full_name, name, error = if (submitted && invalidName) R.string.profile_name_required else null) {
                     name = it
                 }
-                ProfileInput(R.string.field_email, email, KeyboardType.Email,
-                    error = if (submitted && invalidEmail) R.string.profile_email_invalid else null) {
-                    email = it
-                }
+                // The email is the login identity, so it cannot be changed here.
+                ProfileInput(R.string.field_email, email, KeyboardType.Email, enabled = false) {}
                 ProfileInput(R.string.field_mobile, mobile, KeyboardType.Phone,
                     error = if (submitted && invalidMobile) R.string.profile_mobile_invalid else null) {
                     mobile = it
@@ -278,10 +286,13 @@ fun EditProfileScreen(
                 ProfileInput(R.string.field_state, stateValue) { stateValue = it }
             }
         }
-        ProfileButton(R.string.profile_save) {
+        if (serverError != null) {
+            Text(serverError, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 12.dp))
+        }
+        ProfileButton(R.string.profile_save, enabled = !saving) {
             submitted = true
-            if (!invalidName && !invalidEmail && !invalidMobile) {
-                onSave(name.trim(), email.trim(), mobile.trim(), district.trim(), stateValue.trim())
+            if (!invalidName && !invalidMobile) {
+                onSave(name.trim(), mobile.trim(), district.trim(), stateValue.trim())
             }
         }
     }
@@ -293,11 +304,13 @@ private fun ProfileInput(
     value: String,
     keyboard: KeyboardType = KeyboardType.Text,
     @StringRes error: Int? = null,
+    enabled: Boolean = true,
     onChange: (String) -> Unit
 ) {
     OutlinedTextField(
         value = value,
         onValueChange = onChange,
+        enabled = enabled,
         modifier = Modifier.fillMaxWidth(),
         label = { Text(stringResource(label)) },
         singleLine = true,

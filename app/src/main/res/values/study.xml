@@ -17,4 +17,12 @@
     <string name="auth_hide">Hide</string>
     <string name="downloads_empty_title">No downloads yet</string>
     <string name="category_search">Search categories</string>
+    <string name="downloads_download">Download</string>
+    <string name="downloads_saved">Saved ✓</string>
+    <string name="downloads_percent">%1$d%%</string>
+    <string name="downloads_remove">Remove</string>
+    <string name="downloads_retry">Try again</string>
+    <string name="downloads_not_on_phone">Not on this phone</string>
+    <string name="downloads_offline">Couldn’t load your download history. Files saved on this phone still open.</string>
+    <string name="downloads_failed">The download did not finish. Check your internet and free space, then try again.</string>
 </resources>
