@@ -6,7 +6,7 @@
     <string name="study_continue">पढ़ाई जारी रखें</string>
     <string name="study_all">सभी</string>
     <string name="study_subjects">विषय</string>
-    <string name="study_exams">परीक्षा की तैयारी</string>
+    <string name="study_exams">टेस्ट</string>
     <string name="study_resources">सामग्री</string>
     <string name="study_pdf">पीडीएफ</string>
     <string name="study_images">चित्र</string>
@@ -16,6 +16,7 @@
     <string name="auth_show">दिखाएँ</string>
     <string name="auth_hide">छिपाएँ</string>
     <string name="downloads_empty_title">अभी कोई डाउनलोड नहीं है</string>
+    <string name="category_search">श्रेणियाँ खोजें</string>
     <string name="downloads_download">डाउनलोड करें</string>
     <string name="downloads_saved">सहेजा गया ✓</string>
     <string name="downloads_percent">%1$d%%</string>

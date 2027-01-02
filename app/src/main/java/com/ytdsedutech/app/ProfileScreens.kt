@@ -25,7 +25,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-private val ProfileTeal = Color(0xFF005B59)
+private val ProfileBlue = Color(0xFF1E40AF)
 private val PanelShape = RoundedCornerShape(20.dp)
 
 @Composable
@@ -87,7 +87,7 @@ fun ProfileScreen(
     ProfilePage(R.string.profile_title) {
         Row(
             Modifier.fillMaxWidth().clip(PanelShape)
-                .background(Brush.linearGradient(listOf(Color(0xFF034744), Color(0xFF087877))))
+                .background(Brush.linearGradient(listOf(Color(0xFF142C78), Color(0xFF2563EB))))
                 .padding(18.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -99,7 +99,7 @@ fun ProfileScreen(
                 Spacer(Modifier.height(8.dp))
                 Button(
                     onClick = { onOpenProfilePage("EditProfile") },
-                    colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = ProfileTeal),
+                    colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = ProfileBlue),
                     contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
                 ) {
                     Icon(painterResource(R.drawable.ic_profile_edit), null, Modifier.size(16.dp))
@@ -267,7 +267,7 @@ fun EditProfileScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            ProfilePhoto(email, size = 96.dp, background = ProfileTeal)
+            ProfilePhoto(email, size = 96.dp, background = ProfileBlue)
             Text(stringResource(R.string.profile_photo_hint), color = MaterialTheme.colorScheme.onSurfaceVariant,
                 fontSize = 13.sp)
         }

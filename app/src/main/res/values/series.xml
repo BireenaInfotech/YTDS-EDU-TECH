@@ -1,0 +1,27 @@
+<resources>
+    <string name="series_label">TEST SERIES</string>
+    <string name="series_practice">YTDS  /  PRACTICE</string>
+    <string name="series_start">Start test</string>
+    <string name="series_papers">Previous Year Papers</string>
+    <string name="series_topic">Topic Tests</string>
+    <string name="series_question">Question %1$d of %2$d</string>
+    <string name="series_review">Mark for review</string>
+    <string name="series_clear">Clear</string>
+    <string name="series_next">Save &amp; next</string>
+    <string name="series_result">Performance</string>
+    <string name="series_accuracy">Accuracy</string>
+    <string name="series_complete">Completed</string>
+    <string name="series_correct">Correct</string>
+    <string name="series_wrong">Incorrect</string>
+    <string name="series_time">Time taken</string>
+    <string name="series_answers">Review answers</string>
+    <string name="series_yours">Your answer · %1$s</string>
+    <string name="series_key">Correct answer · %1$s</string>
+    <string name="series_confirm">Submit test?</string>
+    <string name="series_marked">Questions marked for review · %1$d</string>
+    <string name="series_return">Back to test</string>
+    <string name="series_leave">Exit this test?</string>
+    <string name="series_discard">Your answers will be lost.</string>
+    <string name="series_exit">Exit</string>
+    <string name="series_flag">Marked for review</string>
+</resources>

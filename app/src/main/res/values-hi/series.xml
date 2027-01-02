@@ -1,0 +1,27 @@
+<resources>
+    <string name="series_label">टेस्ट सीरीज़</string>
+    <string name="series_practice">YTDS  /  अभ्यास</string>
+    <string name="series_start">टेस्ट शुरू करें</string>
+    <string name="series_papers">पिछले वर्षों के प्रश्नपत्र</string>
+    <string name="series_topic">विषयवार टेस्ट</string>
+    <string name="series_question">प्रश्न %1$d / %2$d</string>
+    <string name="series_review">फिर से देखें</string>
+    <string name="series_clear">हटाएँ</string>
+    <string name="series_next">सहेजें और आगे बढ़ें</string>
+    <string name="series_result">प्रदर्शन</string>
+    <string name="series_accuracy">सटीकता</string>
+    <string name="series_complete">पूरा किया</string>
+    <string name="series_correct">सही</string>
+    <string name="series_wrong">गलत</string>
+    <string name="series_time">लगा समय</string>
+    <string name="series_answers">उत्तर देखें</string>
+    <string name="series_yours">आपका उत्तर · %1$s</string>
+    <string name="series_key">सही उत्तर · %1$s</string>
+    <string name="series_confirm">टेस्ट जमा करें?</string>
+    <string name="series_marked">दोबारा देखने के लिए चिह्नित प्रश्न · %1$d</string>
+    <string name="series_return">टेस्ट पर लौटें</string>
+    <string name="series_leave">टेस्ट से बाहर निकलें?</string>
+    <string name="series_discard">आपके उत्तर मिट जाएँगे।</string>
+    <string name="series_exit">बाहर निकलें</string>
+    <string name="series_flag">दोबारा देखने के लिए चिह्नित</string>
+</resources>

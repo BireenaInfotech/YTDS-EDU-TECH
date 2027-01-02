@@ -5,6 +5,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.foundation.Image
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.runtime.LaunchedEffect
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
@@ -63,14 +64,6 @@ import androidx.compose.ui.unit.sp
 // --------------------------------------------------
 
 
-private val RoyalBlue = Color(0xFF287BFF)
-private val Purple = Color(0xFF8A3FFC)
-
-private val Cyan = Color(0xFF27D9FF)
-private val Teal = Color(0xFF287BFF)
-private val Orange = Color(0xFF8A3FFC)
-private val Pink = Color(0xFF8A3FFC)
-
 private val White = Color.White
 
 private val GlossyGradient = Brush.linearGradient(
@@ -101,7 +94,7 @@ class MainActivity : AppCompatActivity() {
 
         val appearance = getSharedPreferences("appearance", Context.MODE_PRIVATE)
         setContent {
-            var darkMode by remember { mutableStateOf(appearance.getBoolean("dark_mode", true)) }
+            var darkMode by remember { mutableStateOf(appearance.getBoolean("dark_mode", false)) }
             SideEffect {
                 WindowCompat.getInsetsController(window, window.decorView).apply {
                     isAppearanceLightStatusBars = !darkMode
@@ -282,32 +275,30 @@ fun YTDSApp(
 
         "Home", "Categories", "Downloads", "Profile" -> {
 
-            MaterialTheme(colorScheme = studyPreviewColors(MaterialTheme.colorScheme, darkMode)) {
-                MainAppScreen(
-                    selectedTab = page,
-                    recentCategory = selectedCategory,
-                    completed = completedLessons,
-                    openFeature = { id, feature ->
-                        selectedCategory = id
-                        selectedFeature = feature
-                        navigateTo("Detail")
-                        navigateTo("CategoryFeature")
-                    },
-                    onTabChange = { tab ->
-                        if (tab != page) {
-                            backStack = if (tab == "Home") arrayListOf("Home") else arrayListOf("Home", tab)
-                        }
-                    },
-                    onOpenPage = { target ->
-                        if (target == "Welcome") logout() else navigateTo(target)
-                    },
-                    onOpenProfilePage = { navigateTo(it) },
-                    onProfileName = studentName ?: defaultStudentName,
-                    onProfileEmail = studentEmail,
-                    unreadNotifications = notificationsState.unread,
-                    onOpenCategory = { openCategory(it) }
-                )
-            }
+            MainAppScreen(
+                selectedTab = page,
+                recentCategory = selectedCategory,
+                completed = completedLessons,
+                openFeature = { id, feature ->
+                    selectedCategory = id
+                    selectedFeature = feature
+                    navigateTo("Detail")
+                    navigateTo("CategoryFeature")
+                },
+                onTabChange = { tab ->
+                    if (tab != page) {
+                        backStack = if (tab == "Home") arrayListOf("Home") else arrayListOf("Home", tab)
+                    }
+                },
+                onOpenPage = { target ->
+                    if (target == "Welcome") logout() else navigateTo(target)
+                },
+                onOpenProfilePage = { navigateTo(it) },
+                onProfileName = studentName ?: defaultStudentName,
+                onProfileEmail = studentEmail,
+                unreadNotifications = notificationsState.unread,
+                onOpenCategory = { openCategory(it) }
+            )
         }
 
         "Settings" -> SettingsScreen(
@@ -492,105 +483,104 @@ fun PremiumButton(
 data class LearningCategory(
     val id: String,
     @param:StringRes val title: Int,
-    val icon: String,
-    val color: Color,
+    @param:androidx.annotation.DrawableRes val icon: Int,
     @param:StringRes val description: Int
 )
 
 val learningCategories = listOf(
 
     LearningCategory(
-        "Test Pass", R.string.category_test_pass, "🎫", RoyalBlue,
+        "Test Pass", R.string.category_test_pass, R.drawable.ic_subject_pass,
         R.string.category_test_pass_description
     ),
 
     LearningCategory(
-        "Exam Test", R.string.category_exam_test, "📝", Purple,
+        "Exam Test", R.string.category_exam_test, R.drawable.ic_subject_exam,
         R.string.category_exam_test_description
     ),
 
     LearningCategory(
-        "Book Test", R.string.category_book_test, "📚", Teal,
+        "Book Test", R.string.category_book_test, R.drawable.ic_subject_books,
         R.string.category_book_test_description
     ),
 
     LearningCategory(
-        "Current Affairs", R.string.category_current_affairs, "🌍", Orange,
+        "Current Affairs", R.string.category_current_affairs, R.drawable.ic_subject_news,
         R.string.category_current_affairs_description
     ),
 
     LearningCategory(
-        "NCERT Test", R.string.category_ncert_test, "📖", Cyan,
+        "NCERT Test", R.string.category_ncert_test, R.drawable.ic_subject_ncert,
         R.string.category_ncert_test_description
     ),
 
     LearningCategory(
-        "Previous Year Papers", R.string.category_previous_papers, "📄", Pink,
+        "Previous Year Papers", R.string.category_previous_papers, R.drawable.ic_subject_papers,
         R.string.category_previous_papers_description
     ),
 
     LearningCategory(
-        "Paid PDFs", R.string.category_paid_pdfs, "💎", Purple,
+        "Paid PDFs", R.string.category_paid_pdfs, R.drawable.ic_subject_locked,
         R.string.category_paid_pdfs_description
     ),
 
     LearningCategory(
-        "Free PDFs", R.string.category_free_pdfs, "📥", Teal,
+        "Free PDFs", R.string.category_free_pdfs, R.drawable.ic_subject_free,
         R.string.category_free_pdfs_description
     ),
 
     LearningCategory(
-        "General Knowledge", R.string.category_general_knowledge, "🧠", Orange,
+        "General Knowledge", R.string.category_general_knowledge, R.drawable.ic_subject_globe,
         R.string.category_general_knowledge_description
     ),
 
     LearningCategory(
-        "Mathematics", R.string.category_mathematics, "➗", RoyalBlue,
+        "Mathematics", R.string.category_mathematics, R.drawable.ic_subject_math,
         R.string.category_mathematics_description
     ),
 
     LearningCategory(
-        "Science", R.string.category_science, "🔬", Cyan,
+        "Science", R.string.category_science, R.drawable.ic_subject_science,
         R.string.category_science_description
     ),
 
     LearningCategory(
-        "Reasoning", R.string.category_reasoning, "🧩", Purple,
+        "Reasoning", R.string.category_reasoning, R.drawable.ic_subject_logic,
         R.string.category_reasoning_description
     ),
 
     LearningCategory(
-        "English", R.string.category_english, "🔤", Pink,
+        "English", R.string.category_english, R.drawable.ic_subject_english,
         R.string.category_english_description
     ),
 
     LearningCategory(
-        "Hindi", R.string.category_hindi, "अ", Orange,
+        "Hindi", R.string.category_hindi, R.drawable.ic_subject_hindi,
         R.string.category_hindi_description
     ),
 
     LearningCategory(
-        "Computer Knowledge", R.string.category_computer_knowledge, "💻", Teal,
+        "Computer Knowledge", R.string.category_computer_knowledge, R.drawable.ic_subject_computer,
         R.string.category_computer_knowledge_description
     ),
 
     LearningCategory(
-        "Mock Test", R.string.category_mock_test, "🏆", RoyalBlue,
+        "Mock Test", R.string.category_mock_test, R.drawable.ic_subject_timer,
         R.string.category_mock_test_description
     ),
 
     LearningCategory(
-        "Daily Quiz", R.string.category_daily_quiz, "⚡", Orange,
+        "Daily Quiz", R.string.category_daily_quiz, R.drawable.ic_subject_quiz,
         R.string.category_daily_quiz_description
     ),
 
     LearningCategory(
-        "Job Preparation", R.string.category_job_preparation, "💼", Teal,
+        "Job Preparation", R.string.category_job_preparation, R.drawable.ic_subject_case,
         R.string.category_job_preparation_description
     ),
 
     LearningCategory(
-        "Study Notes", R.string.category_study_notes, "📒", Pink,
+        "Study Notes", R.string.category_study_notes, R.drawable.ic_subject_notes,
         R.string.category_study_notes_description
     )
 )
@@ -614,12 +604,21 @@ fun MainAppScreen(
     onOpenCategory: (String) -> Unit
 ) {
 
+    val onCategories = selectedTab == "Categories"
+    val activeColor = MaterialTheme.colorScheme.primary
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
 
         bottomBar = {
 
             NavigationBar(
+                modifier = Modifier.drawWithContent {
+                    drawContent()
+                    if (onCategories) {
+                        drawLine(activeColor, Offset(size.width * .27f, 1.dp.toPx()),
+                            Offset(size.width * .48f, 1.dp.toPx()), 3.dp.toPx())
+                    }
+                },
                 containerColor = MaterialTheme.colorScheme.surface
             ) {
 
@@ -640,9 +639,9 @@ fun MainAppScreen(
                         },
 
                         colors = NavigationBarItemDefaults.colors(
-                            selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                            selectedTextColor = MaterialTheme.colorScheme.primary,
-                            indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                            selectedIconColor = activeColor,
+                            selectedTextColor = activeColor,
+                            indicatorColor = Color.Transparent,
                             unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
                             unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -677,7 +676,7 @@ fun MainAppScreen(
                     }
                 )
 
-                "Categories" -> CategoriesScreen(onOpenCategory)
+                "Categories" -> CategoriesScreen(onOpenCategory) { openFeature(it, "Practice Test") }
 
                 "Downloads" -> DownloadsScreen { onTabChange("Categories") }
 
@@ -1120,39 +1119,20 @@ fun LegalInfoScreen(@StringRes title: Int, onBack: () -> Unit) {
 @Composable
 fun CategoryFeatureScreen(category: String, feature: String, completedLessons: MutableList<String>, quizScores: MutableMap<String, Int>, onBack: () -> Unit) {
     val categoryTitle = localizedCategoryTitle(category)
-    val questions = listOf(
-        stringResource(R.string.quiz_improve_question) to listOf(
-            stringResource(R.string.quiz_regular_study),
-            stringResource(R.string.quiz_avoid_revision),
-            stringResource(R.string.quiz_skip_tests),
-            stringResource(R.string.quiz_study_once)
-        ),
-        stringResource(R.string.quiz_after_test_question) to listOf(
-            stringResource(R.string.quiz_review_mistakes),
-            stringResource(R.string.quiz_ignore_result),
-            stringResource(R.string.quiz_close_app),
-            stringResource(R.string.quiz_skip_topics)
-        ),
-        stringResource(R.string.quiz_habit_question) to listOf(
-            stringResource(R.string.quiz_daily_revision),
-            stringResource(R.string.quiz_no_planning),
-            stringResource(R.string.quiz_avoid_questions),
-            stringResource(R.string.quiz_last_minute)
-        )
-    )
-    var selectedAnswers by remember(
-        category,
-        feature
-    ) { mutableStateOf(List(questions.size) { -1 }) }
-    var submitted by remember(category, feature) { mutableStateOf(false) }
+    val questions = sampleQuestions()
+    if (feature == "Practice Test") {
+        PracticeSession(categoryTitle, questions, onBack) { quizScores[category] = it }
+        return
+    }
     var openedLesson by remember(category, feature) { mutableStateOf<String?>(null) }
     var lessonCompleted by remember(category, feature) { mutableStateOf(false) }
     AppBackground {
         Column(Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
             TextButton(onClick = onBack) { Text(stringResource(R.string.category_back, categoryTitle), color = MaterialTheme.colorScheme.primary) }
-            if (feature == "Study Materials") {
-                StudyBanner(category, if (opensMaterialList(category)) categoryTitle else stringResource(R.string.feature_study_materials))
-                PublishedMaterials(category)
+            if (feature == "Study Materials" || feature == "Previous Questions") {
+                val materialCategory = if (feature == "Previous Questions") "Previous Year Papers" else category
+                StudyBanner(materialCategory, if (opensMaterialList(materialCategory)) localizedCategoryTitle(materialCategory) else stringResource(R.string.feature_study_materials))
+                PublishedMaterials(materialCategory)
                 return@Column
             }
             Text(categoryTitle, color = MaterialTheme.colorScheme.primary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
@@ -1199,65 +1179,6 @@ fun CategoryFeatureScreen(category: String, feature: String, completedLessons: M
                     }
                     if (lessonCompleted) Text(stringResource(R.string.lesson_completed), color = MaterialTheme.colorScheme.primary)
                 }
-
-                "Practice Test" -> {
-                    Text(stringResource(R.string.quiz_summary, questions.size), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    questions.forEachIndexed { index, q ->
-                        Card(
-                            Modifier.fillMaxWidth().padding(vertical = 7.dp),
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)
-                        ) {
-                            Column(Modifier.padding(14.dp)) {
-                                Text(
-                                    stringResource(R.string.quiz_question_number, index + 1, q.first),
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    fontWeight = FontWeight.Bold
-                                )
-                                q.second.forEachIndexed { optionIndex, option ->
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        RadioButton(
-                                            selected = selectedAnswers[index] == optionIndex,
-                                            onClick = {
-                                                if (!submitted) selectedAnswers =
-                                                    selectedAnswers.toMutableList()
-                                                        .also { it[index] = optionIndex }
-                                            },
-                                            colors = RadioButtonDefaults.colors(
-                                                selectedColor = MaterialTheme.colorScheme.primary,
-                                                unselectedColor = MaterialTheme.colorScheme.onSurfaceVariant
-                                            )
-                                        )
-                                        Text(option, color = MaterialTheme.colorScheme.onSurface, fontSize = 13.sp)
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    PremiumButton(
-                        title = stringResource(if (submitted) R.string.quiz_retry else R.string.quiz_submit),
-                        onClick = {
-                            if (submitted) {
-                                submitted = false
-                                selectedAnswers = List(questions.size) { -1 }
-                            } else {
-                                quizScores[category] = selectedAnswers.count { it == 0 }
-                                submitted = true
-                            }
-                        },
-                        enabled = submitted || selectedAnswers.all { it >= 0 }
-                    )
-                    if (submitted) Text(
-                        stringResource(R.string.quiz_score, quizScores[category] ?: 0, questions.size),
-                        color = MaterialTheme.colorScheme.primary,
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-
-
-
-                // Real papers, from the Admin Panel category of that name.
-                "Previous Questions" -> PublishedMaterials("Previous Year Papers")
 
                 "My Progress" -> {
                     val score = quizScores[category]
