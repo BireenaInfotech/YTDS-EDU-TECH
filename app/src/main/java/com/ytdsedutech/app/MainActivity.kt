@@ -497,7 +497,7 @@ val learningCategories = listOf(
     ),
 
     LearningCategory(
-        "Exam Test", R.string.category_exam_test, R.drawable.series_check,
+        "Exam Test", R.string.category_exam_test, R.drawable.ic_subject_exam,
         R.string.category_exam_test_description
     ),
 
@@ -512,7 +512,7 @@ val learningCategories = listOf(
     ),
 
     LearningCategory(
-        "NCERT Test", R.string.category_ncert_test, R.drawable.series_book,
+        "NCERT Test", R.string.category_ncert_test, R.drawable.ic_subject_ncert,
         R.string.category_ncert_test_description
     ),
 
@@ -527,7 +527,7 @@ val learningCategories = listOf(
     ),
 
     LearningCategory(
-        "Free PDFs", R.string.category_free_pdfs, R.drawable.ic_profile_download,
+        "Free PDFs", R.string.category_free_pdfs, R.drawable.ic_subject_free,
         R.string.category_free_pdfs_description
     ),
 
@@ -572,7 +572,7 @@ val learningCategories = listOf(
     ),
 
     LearningCategory(
-        "Daily Quiz", R.string.category_daily_quiz, R.drawable.series_bulb,
+        "Daily Quiz", R.string.category_daily_quiz, R.drawable.ic_subject_quiz,
         R.string.category_daily_quiz_description
     ),
 
