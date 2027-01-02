@@ -5,6 +5,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.foundation.Image
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.runtime.LaunchedEffect
 import kotlinx.coroutines.delay
 import androidx.compose.ui.geometry.Offset
@@ -606,13 +607,21 @@ fun MainAppScreen(
     onOpenCategory: (String) -> Unit
 ) {
 
-    var subjectsOnly by rememberSaveable { mutableStateOf(false) }
+    val onCategories = selectedTab == "Categories"
+    val activeColor = if (onCategories) categoryAccent() else MaterialTheme.colorScheme.primary
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
 
         bottomBar = {
 
             NavigationBar(
+                modifier = Modifier.drawWithContent {
+                    drawContent()
+                    if (onCategories) {
+                        drawLine(activeColor, Offset(size.width * .27f, 1.dp.toPx()),
+                            Offset(size.width * .48f, 1.dp.toPx()), 3.dp.toPx())
+                    }
+                },
                 containerColor = MaterialTheme.colorScheme.surface
             ) {
 
@@ -626,15 +635,15 @@ fun MainAppScreen(
                 tabs.forEach { (tab, label, icon) ->
                     NavigationBarItem(
                         selected = selectedTab == tab,
-                        onClick = { subjectsOnly = false; onTabChange(tab) },
+                        onClick = { onTabChange(tab) },
                         icon = { Icon(painterResource(icon), contentDescription = null) },
                         label = {
                             Text(stringResource(label), style = MaterialTheme.typography.labelMedium)
                         },
 
                         colors = NavigationBarItemDefaults.colors(
-                            selectedIconColor = MaterialTheme.colorScheme.primary,
-                            selectedTextColor = MaterialTheme.colorScheme.primary,
+                            selectedIconColor = activeColor,
+                            selectedTextColor = activeColor,
                             indicatorColor = Color.Transparent,
                             unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
                             unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
@@ -664,14 +673,12 @@ fun MainAppScreen(
                     onNotifications = {
                         onOpenPage("Notifications")
                     },
-                    onTopics = { subjectsOnly = true; onTabChange("Categories") },
                     onSeeAll = {
-                        subjectsOnly = false
                         onTabChange("Categories")
                     }
                 )
 
-                "Categories" -> CategoriesScreen(onOpenCategory, subjectsOnly)
+                "Categories" -> CategoriesScreen(onOpenCategory)
 
                 "Downloads" -> DownloadsScreen(savedMaterials) { onTabChange("Categories") }
 

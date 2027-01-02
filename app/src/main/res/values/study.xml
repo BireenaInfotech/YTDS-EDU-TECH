@@ -16,4 +16,5 @@
     <string name="auth_show">Show</string>
     <string name="auth_hide">Hide</string>
     <string name="downloads_empty_title">No downloads yet</string>
+    <string name="category_search">Search categories</string>
 </resources>

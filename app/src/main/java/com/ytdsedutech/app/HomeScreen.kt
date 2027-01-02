@@ -5,6 +5,11 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
@@ -44,7 +49,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.sp
 
 @Composable
-private fun StudySearch(search: String, inHeader: Boolean = false, change: (String) -> Unit) {
+private fun StudySearch(search: String, change: (String) -> Unit) {
     val colors = MaterialTheme.colorScheme
     val focus = LocalFocusManager.current
     OutlinedTextField(
@@ -70,7 +75,7 @@ private fun StudySearch(search: String, inHeader: Boolean = false, change: (Stri
         colors = OutlinedTextFieldDefaults.colors(
             focusedContainerColor = colors.surface,
             unfocusedBorderColor = Color.Transparent,
-            unfocusedContainerColor = if (inHeader) colors.surface else colors.surfaceContainer
+            unfocusedContainerColor = colors.surfaceContainer
         )
     )
 }
@@ -159,48 +164,94 @@ private fun matching(query: String) = learningCategories.filter {
 }
 
 @Composable
-internal fun CategoriesScreen(onOpenCategory: (String) -> Unit, subjectsOnly: Boolean = false) {
+internal fun categoryAccent() =
+    if (MaterialTheme.colorScheme.surface.luminance() < .4f) Color(0xFF87E2B2) else Color(0xFF064527)
+
+@Composable
+internal fun CategoriesScreen(onOpenCategory: (String) -> Unit) {
     var search by rememberSaveable { mutableStateOf("") }
-    var filter by rememberSaveable { mutableIntStateOf(if (subjectsOnly) 1 else 0) }
-    Column(Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()),
-        horizontalAlignment = Alignment.CenterHorizontally) {
-        Column(Modifier.fillMaxWidth().background(Color(0xFF0E203B)).padding(horizontal = 20.dp, vertical = 22.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            Text(stringResource(R.string.tab_categories), color = Color.White,
-                style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.ExtraBold)
-            StudySearch(search, inHeader = true) { search = it }
+    var filter by rememberSaveable { mutableIntStateOf(0) }
+    val colors = MaterialTheme.colorScheme
+    val focus = LocalFocusManager.current
+    val accent = categoryAccent()
+    val labels = listOf(R.string.study_subjects, R.string.study_exams, R.string.study_resources)
+    val entries = matching(search.trim()).filter {
+        search.isNotBlank() || when (filter) {
+            0 -> it.id in subjects
+            1 -> it.id !in subjects && it.id !in resources
+            else -> it.id in resources
         }
-        StudyFilters(listOf(R.string.study_all, R.string.study_subjects, R.string.study_exams, R.string.study_resources),
-            filter, outlined = true) { filter = it }
-        val entries = matching(search.trim()).filter {
-            when (filter) {
-                1 -> it.id in subjects
-                2 -> it.id !in subjects && it.id !in resources
-                3 -> it.id in resources
-                else -> true
+    }.sortedBy { subjects.indexOf(it.id).takeIf { n -> n >= 0 } ?: 100 }
+
+    Box(Modifier.fillMaxSize().background(colors.surface), contentAlignment = Alignment.TopCenter) {
+        Column(Modifier.widthIn(max = 600.dp).fillMaxSize().imePadding()
+            .verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
+            Text(stringResource(R.string.tab_categories), Modifier.padding(top = 18.dp, bottom = 12.dp),
+                fontSize = 36.sp, lineHeight = 42.sp, letterSpacing = (-1.2).sp,
+                fontWeight = FontWeight.Black,
+                color = if (colors.surface.luminance() > .4f) Color(0xFF101113) else colors.onSurface)
+            BasicTextField(
+                value = search, onValueChange = { search = it }, singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+                textStyle = MaterialTheme.typography.bodyLarge.copy(color = colors.onSurface),
+                cursorBrush = SolidColor(accent),
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                keyboardActions = KeyboardActions(onSearch = { focus.clearFocus() }),
+                decorationBox = { field ->
+                    Row(Modifier.fillMaxWidth().background(colors.onSurface.copy(alpha = .065f), RoundedCornerShape(13.dp))
+                        .heightIn(min = 46.dp).padding(start = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(painterResource(R.drawable.ic_home_search), null, Modifier.size(20.dp), tint = colors.onSurfaceVariant)
+                        Box(Modifier.weight(1f).padding(horizontal = 10.dp)) {
+                            if (search.isEmpty()) Text(stringResource(R.string.category_search), color = colors.onSurfaceVariant)
+                            field()
+                        }
+                        if (search.isNotEmpty()) IconButton({ search = "" }) {
+                            Icon(painterResource(R.drawable.ic_home_clear), stringResource(R.string.home_search_clear))
+                        }
+                    }
+                }
+            )
+            if (search.isBlank()) {
+                Box(Modifier.fillMaxWidth()) {
+                    HorizontalDivider(Modifier.align(Alignment.BottomCenter), color = colors.onSurface.copy(alpha = .1f))
+                    Row(Modifier.selectableGroup().height(IntrinsicSize.Min)) {
+                        labels.forEachIndexed { i, label ->
+                            val active = filter == i
+                            Box(Modifier.weight(1f).fillMaxHeight().selectable(active, role = Role.Tab,
+                                onClick = { filter = i; focus.clearFocus() }), contentAlignment = Alignment.Center) {
+                                Text(stringResource(label), Modifier.padding(vertical = 15.dp), fontSize = 16.sp,
+                                    fontWeight = if (active) FontWeight.Bold else FontWeight.Normal,
+                                    color = colors.onSurface)
+                                if (active) Spacer(Modifier.align(Alignment.BottomCenter).fillMaxWidth(.9f)
+                                    .height(3.dp).background(accent, CircleShape))
+                            }
+                        }
+                    }
+                }
             }
-        }.sortedBy { subjects.indexOf(it.id).takeIf { n -> n >= 0 } ?: 100 }
-        Column(Modifier.widthIn(max = 720.dp).fillMaxWidth().padding(horizontal = 14.dp).padding(bottom = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(9.dp)) {
-            CategoryRows(entries, onOpenCategory)
+            Spacer(Modifier.height(18.dp))
+            if (entries.isEmpty()) Text(stringResource(R.string.home_search_empty), color = colors.onSurfaceVariant)
+            entries.chunked(2).forEach { pair ->
+                Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    pair.forEach { entry ->
+                        CategoryCover(entry, Modifier.weight(1f).fillMaxHeight()) { onOpenCategory(entry.id) }
+                    }
+                    if (pair.size == 1) Spacer(Modifier.weight(1f))
+                }
+                Spacer(Modifier.height(10.dp))
+            }
         }
     }
 }
 
 @Composable
-internal fun StudyFilters(labels: List<Int>, selected: Int, outlined: Boolean = false, choose: (Int) -> Unit) {
+internal fun StudyFilters(labels: List<Int>, selected: Int, choose: (Int) -> Unit) {
     val colors = MaterialTheme.colorScheme
-    val margin = if (outlined) Modifier.padding(horizontal = 14.dp, vertical = 10.dp) else Modifier
-    Row(margin.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         labels.forEachIndexed { i, label ->
-            FilterChip(selected == i, { choose(i) }, {
-                Text(stringResource(label), style = MaterialTheme.typography.labelLarge)
-            }, shape = CircleShape,
-                border = if (outlined && i != selected) BorderStroke(1.dp, colors.outlineVariant) else null,
-                colors = FilterChipDefaults.filterChipColors(
-                    containerColor = if (outlined) Color.Transparent else colors.surfaceContainer,
-                    selectedContainerColor = if (outlined) Color(0xFF1D4ED8) else colors.primary,
-                    selectedLabelColor = if (outlined) Color.White else colors.onPrimary))
+            FilterChip(selected == i, { choose(i) }, { Text(stringResource(label)) }, shape = CircleShape,
+                border = null, colors = FilterChipDefaults.filterChipColors(containerColor = colors.surfaceContainer,
+                    selectedContainerColor = colors.primary, selectedLabelColor = colors.onPrimary))
         }
     }
 }
@@ -208,7 +259,7 @@ internal fun StudyFilters(labels: List<Int>, selected: Int, outlined: Boolean = 
 @Composable
 internal fun HomeScreen(name: String, recent: String, completed: List<String>, lessonCount: Int,
     openFeature: (String, String) -> Unit, onOpenCategory: (String) -> Unit,
-    onNotifications: () -> Unit, onSeeAll: () -> Unit, onTopics: () -> Unit) {
+    onNotifications: () -> Unit, onSeeAll: () -> Unit) {
     var search by rememberSaveable { mutableStateOf("") }
     val colors = MaterialTheme.colorScheme
     val type = MaterialTheme.typography
@@ -245,7 +296,7 @@ internal fun HomeScreen(name: String, recent: String, completed: List<String>, l
             return@Column
         }
         ExamCarousel { openFeature(it, "Practice Test") }
-        QuickTests(onOpenCategory, onTopics)
+        QuickTests(onOpenCategory, onSeeAll)
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(R.string.home_popular_categories), Modifier.weight(1f), style = type.titleMedium, fontWeight = FontWeight.Bold)
             TextButton(onClick = onSeeAll) { Text(stringResource(R.string.home_see_all)) }
