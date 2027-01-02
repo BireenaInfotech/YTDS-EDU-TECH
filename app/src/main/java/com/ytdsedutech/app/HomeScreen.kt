@@ -164,16 +164,32 @@ private fun matching(query: String) = learningCategories.filter {
 }
 
 @Composable
-internal fun categoryAccent() =
-    if (MaterialTheme.colorScheme.surface.luminance() < .4f) Color(0xFF87E2B2) else Color(0xFF064527)
+private fun RowScope.BrandHeader(subtitle: Int) {
+    val colors = MaterialTheme.colorScheme
+    val type = MaterialTheme.typography
+    val resources = LocalResources.current
+    val logo = remember(resources) {
+        android.graphics.BitmapFactory.decodeResource(resources, R.drawable.ytds_logo,
+            android.graphics.BitmapFactory.Options().apply {
+                inScaled = false
+                inSampleSize = 8
+            }).asImageBitmap()
+    }
+    Image(logo, null, Modifier.size(46.dp).clip(CircleShape), filterQuality = FilterQuality.Medium)
+    Spacer(Modifier.width(8.dp))
+    Column(Modifier.weight(1f)) {
+        Text("YTDS", color = colors.primary, fontSize = 22.sp, fontWeight = FontWeight.Black)
+        Text(stringResource(subtitle), style = type.labelSmall, letterSpacing = 2.sp)
+    }
+}
 
 @Composable
-internal fun CategoriesScreen(onOpenCategory: (String) -> Unit) {
+internal fun CategoriesScreen(onOpenCategory: (String) -> Unit, startTest: (String) -> Unit) {
     var search by rememberSaveable { mutableStateOf("") }
     var filter by rememberSaveable { mutableIntStateOf(0) }
     val colors = MaterialTheme.colorScheme
     val focus = LocalFocusManager.current
-    val accent = categoryAccent()
+    val accent = colors.primary
     val labels = listOf(R.string.study_subjects, R.string.study_exams, R.string.study_resources)
     val entries = matching(search.trim()).filter {
         search.isNotBlank() || when (filter) {
@@ -186,10 +202,9 @@ internal fun CategoriesScreen(onOpenCategory: (String) -> Unit) {
     Box(Modifier.fillMaxSize().background(colors.surface), contentAlignment = Alignment.TopCenter) {
         Column(Modifier.widthIn(max = 600.dp).fillMaxSize().imePadding()
             .verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
-            Text(stringResource(R.string.tab_categories), Modifier.padding(top = 18.dp, bottom = 12.dp),
-                fontSize = 36.sp, lineHeight = 42.sp, letterSpacing = (-1.2).sp,
-                fontWeight = FontWeight.Black,
-                color = if (colors.surface.luminance() > .4f) Color(0xFF101113) else colors.onSurface)
+            Row(Modifier.fillMaxWidth().padding(vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
+                BrandHeader(R.string.tab_categories)
+            }
             BasicTextField(
                 value = search, onValueChange = { search = it }, singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
@@ -221,7 +236,7 @@ internal fun CategoriesScreen(onOpenCategory: (String) -> Unit) {
                                 onClick = { filter = i; focus.clearFocus() }), contentAlignment = Alignment.Center) {
                                 Text(stringResource(label), Modifier.padding(vertical = 15.dp), fontSize = 16.sp,
                                     fontWeight = if (active) FontWeight.Bold else FontWeight.Normal,
-                                    color = colors.onSurface)
+                                    color = if (active) accent else colors.onSurfaceVariant)
                                 if (active) Spacer(Modifier.align(Alignment.BottomCenter).fillMaxWidth(.9f)
                                     .height(3.dp).background(accent, CircleShape))
                             }
@@ -229,7 +244,11 @@ internal fun CategoriesScreen(onOpenCategory: (String) -> Unit) {
                     }
                 }
             }
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(14.dp))
+            if (filter == 1 && search.isBlank()) {
+                ExamCarousel(start = startTest)
+                Spacer(Modifier.height(14.dp))
+            }
             if (entries.isEmpty()) Text(stringResource(R.string.home_search_empty), color = colors.onSurfaceVariant)
             entries.chunked(2).forEach { pair ->
                 Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -267,20 +286,7 @@ internal fun HomeScreen(name: String, recent: String, completed: List<String>, l
         verticalArrangement = Arrangement.spacedBy(13.dp)) {
         var searching by rememberSaveable { mutableStateOf(false) }
         Row(verticalAlignment = Alignment.CenterVertically) {
-            val resources = LocalResources.current
-            val logo = remember(resources) {
-                android.graphics.BitmapFactory.decodeResource(resources, R.drawable.ytds_logo,
-                    android.graphics.BitmapFactory.Options().apply {
-                        inScaled = false
-                        inSampleSize = 8
-                    }).asImageBitmap()
-            }
-            Image(logo, null, Modifier.size(46.dp).clip(CircleShape), filterQuality = FilterQuality.Medium)
-            Spacer(Modifier.width(8.dp))
-            Column(Modifier.weight(1f)) {
-                Text("YTDS", color = colors.primary, fontSize = 22.sp, fontWeight = FontWeight.Black)
-                Text(stringResource(R.string.series_label), style = type.labelSmall, letterSpacing = 2.sp)
-            }
+            BrandHeader(R.string.series_label)
             IconButton(onClick = { searching = !searching; search = "" }) {
                 Icon(painterResource(if (searching) R.drawable.ic_home_clear else R.drawable.ic_home_search),
                     stringResource(if (searching) R.string.home_search_clear else R.string.home_search))
@@ -409,12 +415,7 @@ private fun QuickTests(open: (String) -> Unit, topics: () -> Unit) {
         Triple(R.string.series_papers, R.drawable.series_book, "Previous Year Papers"),
         Triple(R.string.series_topic, R.drawable.series_check, null)
     )
-    val gradients = listOf(
-        listOf(Color(0xFFFFBE36), Color(0xFFFF9022)),
-        listOf(Color(0xFF3474EF), Color(0xFF183DAE)),
-        listOf(Color(0xFF079B7D), Color(0xFF006454)),
-        listOf(Color(0xFF9757DB), Color(0xFF6025B4))
-    )
+    val tones = listOf(CardTone.Orange, CardTone.Blue, CardTone.Green, CardTone.Purple)
     repeat(2) { row ->
         Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             repeat(2) { col ->
@@ -424,7 +425,7 @@ private fun QuickTests(open: (String) -> Unit, topics: () -> Unit) {
                 Surface(onClick = { if (id == null) topics() else open(id) },
                     modifier = Modifier.weight(1f).fillMaxHeight(), shadowElevation = 3.dp,
                     shape = RoundedCornerShape(16.dp)) {
-                    Box(Modifier.background(Brush.linearGradient(gradients[i]))) {
+                    Box(Modifier.background(tones[i].gradient)) {
                         Icon(painterResource(icon), null, Modifier.align(Alignment.TopEnd)
                             .offset(12.dp, (-12).dp).rotate(12f).size(86.dp), tint = Color.White.copy(.15f))
                         Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {

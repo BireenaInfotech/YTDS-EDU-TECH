@@ -608,7 +608,7 @@ fun MainAppScreen(
 ) {
 
     val onCategories = selectedTab == "Categories"
-    val activeColor = if (onCategories) categoryAccent() else MaterialTheme.colorScheme.primary
+    val activeColor = MaterialTheme.colorScheme.primary
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
 
@@ -678,7 +678,7 @@ fun MainAppScreen(
                     }
                 )
 
-                "Categories" -> CategoriesScreen(onOpenCategory)
+                "Categories" -> CategoriesScreen(onOpenCategory) { openFeature(it, "Practice Test") }
 
                 "Downloads" -> DownloadsScreen(savedMaterials) { onTabChange("Categories") }
 
